@@ -1,0 +1,30 @@
+[
+  {
+    "port": 8080,
+    "path": "/api/v1/listings/my-listings",
+    "status": 200,
+    "code": 200,
+    "message": "Operation successful"
+  },
+  {
+    "port": 8080,
+    "path": "/api/v1/listings/pending",
+    "status": 401,
+    "code": 401,
+    "message": "Full authentication is required to access this resource"
+  },
+  {
+    "port": 8082,
+    "path": "/api/v1/listings/pending",
+    "status": 401,
+    "code": 401,
+    "message": "Full authentication is required to access this resource"
+  },
+  {
+    "port": 8082,
+    "path": "/error",
+    "status": 500,
+    "code": null,
+    "message": null
+  }
+]

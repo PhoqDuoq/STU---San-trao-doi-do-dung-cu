@@ -1,0 +1,165 @@
+{
+  "note": "Automated axe audit of shared fixture and redesigned layout chrome; legacy page interiors excluded.",
+  "runs": [
+    {
+      "name": "ui-375",
+      "scope": "Full shared-component fixture",
+      "violations": 0,
+      "passes": 27,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "auth-375",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "student-375",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "moderator-375",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 1,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "admin-375",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 1,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "ui-768",
+      "scope": "Full shared-component fixture",
+      "violations": 0,
+      "passes": 27,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "auth-768",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "student-768",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "moderator-768",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 1,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "admin-768",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 1,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "ui-1024",
+      "scope": "Full shared-component fixture",
+      "violations": 0,
+      "passes": 27,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "auth-1024",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "student-1024",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "moderator-1024",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "admin-1024",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "ui-1440",
+      "scope": "Full shared-component fixture",
+      "violations": 0,
+      "passes": 27,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "auth-1440",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 9,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "student-1440",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 16,
+      "incomplete": 2,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "moderator-1440",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    },
+    {
+      "name": "admin-1440",
+      "scope": "New header/aside/footer only",
+      "violations": 0,
+      "passes": 11,
+      "incomplete": 0,
+      "engine": "axe-core 4.10.3"
+    }
+  ]
+}

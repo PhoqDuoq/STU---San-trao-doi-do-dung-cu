@@ -1,0 +1,171 @@
+[
+  {
+    "name": "health 8080",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "health 8081",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "health 8082",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "categories",
+    "passed": true,
+    "status": 200,
+    "count": 4
+  },
+  {
+    "name": "public listings",
+    "passed": true,
+    "status": 200,
+    "count": 3,
+    "total": 3
+  },
+  {
+    "name": "keyword",
+    "passed": true,
+    "status": 200,
+    "count": 3
+  },
+  {
+    "name": "category",
+    "passed": true,
+    "status": 200,
+    "count": 3
+  },
+  {
+    "name": "condition",
+    "passed": true,
+    "status": 200,
+    "count": 2
+  },
+  {
+    "name": "price",
+    "passed": true,
+    "status": 200,
+    "count": 2
+  },
+  {
+    "name": "price sort ASC",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "price sort DESC",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "API pagination 0",
+    "passed": true,
+    "status": 200,
+    "totalPages": 3
+  },
+  {
+    "name": "API pagination 1",
+    "passed": true,
+    "status": 200,
+    "totalPages": 3
+  },
+  {
+    "name": "API pages distinct",
+    "passed": true
+  },
+  {
+    "name": "empty",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "invalid condition",
+    "passed": true,
+    "status": 400
+  },
+  {
+    "name": "CORS http://localhost:5173",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "CORS http://127.0.0.1:5173",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "student login",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "student profile",
+    "passed": true,
+    "status": 200,
+    "roles": [
+      "STUDENT"
+    ]
+  },
+  {
+    "name": "student RBAC pending",
+    "passed": false,
+    "status": 401
+  },
+  {
+    "name": "student refresh",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "student refresh replay denied",
+    "passed": true,
+    "status": 401
+  },
+  {
+    "name": "student logout",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "moderator login",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "moderator profile",
+    "passed": true,
+    "status": 200,
+    "roles": [
+      "MODERATOR"
+    ]
+  },
+  {
+    "name": "moderator RBAC pending",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "moderator refresh",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "moderator refresh replay denied",
+    "passed": true,
+    "status": 401
+  },
+  {
+    "name": "moderator logout",
+    "passed": true,
+    "status": 200
+  },
+  {
+    "name": "anonymous private denied",
+    "passed": true,
+    "status": 401
+  }
+]

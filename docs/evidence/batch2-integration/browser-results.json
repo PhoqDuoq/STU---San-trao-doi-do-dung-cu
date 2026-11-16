@@ -1,0 +1,106 @@
+[
+  {
+    "name": "live UI both pages 375",
+    "passed": true,
+    "realListings": 3
+  },
+  {
+    "name": "live UI both pages 768",
+    "passed": true,
+    "realListings": 3
+  },
+  {
+    "name": "live UI both pages 1024",
+    "passed": true,
+    "realListings": 3
+  },
+  {
+    "name": "live UI both pages 1440",
+    "passed": true,
+    "realListings": 3
+  },
+  {
+    "name": "live search",
+    "passed": true
+  },
+  {
+    "name": "live combined filters",
+    "passed": true,
+    "count": 2
+  },
+  {
+    "name": "live four sort requests",
+    "passed": true
+  },
+  {
+    "name": "UI pagination single page",
+    "passed": true,
+    "reason": "3 published records, UI page size 16; multi-page tested through real API size=1 only"
+  },
+  {
+    "name": "live empty",
+    "passed": true
+  },
+  {
+    "name": "offline fault injection error",
+    "passed": true
+  },
+  {
+    "name": "real API retry after offline",
+    "passed": true
+  },
+  {
+    "name": "STUDENT browser login",
+    "passed": true
+  },
+  {
+    "name": "STUDENT session restoration",
+    "passed": true
+  },
+  {
+    "name": "live concurrent Axios refresh recovery",
+    "passed": true,
+    "statuses": [
+      200,
+      200,
+      200
+    ],
+    "rotated": true
+  },
+  {
+    "name": "STUDENT admin denied by UI",
+    "passed": true
+  },
+  {
+    "name": "STUDENT moderator routing",
+    "passed": true
+  },
+  {
+    "name": "STUDENT browser logout",
+    "passed": true
+  },
+  {
+    "name": "MODERATOR browser login",
+    "passed": true
+  },
+  {
+    "name": "MODERATOR session restoration",
+    "passed": true
+  },
+  {
+    "name": "MODERATOR admin denied by UI",
+    "passed": true
+  },
+  {
+    "name": "MODERATOR moderator routing",
+    "passed": true
+  },
+  {
+    "name": "MODERATOR browser logout",
+    "passed": true
+  },
+  {
+    "name": "no browser pageerrors",
+    "passed": true
+  }
+]
