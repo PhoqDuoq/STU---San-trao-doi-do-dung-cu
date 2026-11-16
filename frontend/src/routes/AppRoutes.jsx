@@ -15,7 +15,7 @@ import { VerifyStudentPage } from '@/pages/auth/VerifyStudentPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 
 // Portal Dashboards / Pages
-import { HomePage } from '@/pages/student/HomePage';
+import { MarketplacePage } from '@/pages/student/MarketplacePage';
 import { ModeratorDashboard } from '@/pages/moderator/ModeratorDashboard';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -33,8 +33,8 @@ export function AppRoutes() {
 
       {/* 2. Student Portal Routes (StudentLayout) */}
       <Route element={<StudentLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/listings" element={<HomePage />} />
+        <Route path="/" element={<MarketplacePage />} />
+        <Route path="/listings" element={<MarketplacePage discovery />} />
         <Route
           path="/verify-student"
           element={
