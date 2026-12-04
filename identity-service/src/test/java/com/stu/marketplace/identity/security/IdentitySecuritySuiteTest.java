@@ -13,20 +13,17 @@ import com.stu.marketplace.identity.repository.RefreshTokenRepository;
 import com.stu.marketplace.identity.repository.RoleRepository;
 import com.stu.marketplace.identity.repository.UserRepository;
 import com.stu.marketplace.identity.service.AuthService;
+import com.stu.marketplace.identity.service.EmailService;
 import com.stu.marketplace.identity.service.UserService;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -56,6 +53,9 @@ public class IdentitySecuritySuiteTest {
     @Mock
     private AuthenticationManager authenticationManager;
 
+    @Mock
+    private EmailService emailService;
+
     private JwtTokenProvider tokenProvider;
 
     private AuthService authService;
@@ -76,7 +76,8 @@ public class IdentitySecuritySuiteTest {
                 passwordResetTokenRepository,
                 passwordEncoder,
                 authenticationManager,
-                tokenProvider
+                tokenProvider,
+                emailService
         );
         userService = new UserService(userRepository, authService);
 

@@ -22,7 +22,7 @@ public class ListingImage {
     @JoinColumn(name = "listing_id", nullable = false)
     private Listing listing;
 
-    @Column(name = "storage_key", nullable = false, length = 500)
+    @Column(name = "storage_key", nullable = false, columnDefinition = "LONGTEXT")
     private String storageKey;
 
     @Column(name = "mime_type", nullable = false, length = 100)

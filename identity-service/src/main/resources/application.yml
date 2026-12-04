@@ -1,9 +1,14 @@
-server:
+﻿server:
   port: 8081
 
 spring:
   application:
     name: identity-service
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
   datasource:
     # Dedicated database: stu_identity_db on WampServer MySQL (Port 3306)
     # Architectural Invariant: Strict database isolation. No cross-database FKs or joins.
@@ -19,7 +24,7 @@ spring:
       max-lifetime: 1800000
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     show-sql: false
     properties:
       hibernate:

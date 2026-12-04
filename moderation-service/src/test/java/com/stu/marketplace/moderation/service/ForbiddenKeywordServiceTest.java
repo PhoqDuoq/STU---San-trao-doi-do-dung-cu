@@ -1,7 +1,6 @@
 package com.stu.marketplace.moderation.service;
 
 import com.stu.marketplace.common.exception.AppException;
-import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.moderation.dto.*;
 import com.stu.marketplace.moderation.entity.ForbiddenKeyword;
 import com.stu.marketplace.moderation.entity.KeywordSeverity;
@@ -13,9 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -163,6 +159,7 @@ class ForbiddenKeywordServiceTest {
 
         KeywordResponse response = keywordService.updateKeyword(1, req, 100L);
 
+        assertThat(response).isNotNull();
         assertThat(weaponKeyword.getCategory()).isEqualTo("MILITARY_WEAPONS");
         assertThat(weaponKeyword.getIsActive()).isFalse();
         verify(auditLogService).logAction(eq(100L), eq("UPDATE_KEYWORD"), eq("KEYWORD"), eq(1L), anyString());

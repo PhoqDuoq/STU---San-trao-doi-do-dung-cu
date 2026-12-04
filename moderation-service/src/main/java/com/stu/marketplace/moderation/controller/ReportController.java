@@ -2,7 +2,6 @@ package com.stu.marketplace.moderation.controller;
 
 import com.stu.marketplace.common.dto.ApiResponse;
 import com.stu.marketplace.moderation.dto.*;
-import com.stu.marketplace.moderation.entity.ReportReason;
 import com.stu.marketplace.moderation.entity.ReportStatus;
 import com.stu.marketplace.moderation.entity.ReportTargetType;
 import com.stu.marketplace.moderation.security.UserPrincipal;

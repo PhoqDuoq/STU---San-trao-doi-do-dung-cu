@@ -1,7 +1,6 @@
 package com.stu.marketplace.moderation.repository;
 
 import com.stu.marketplace.moderation.entity.Report;
-import com.stu.marketplace.moderation.entity.ReportReason;
 import com.stu.marketplace.moderation.entity.ReportStatus;
 import com.stu.marketplace.moderation.entity.ReportTargetType;
 import org.springframework.data.domain.Page;
@@ -10,7 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
-import java.util.Optional;
 
 @Repository
 public interface ReportRepository extends JpaRepository<Report, Long> {

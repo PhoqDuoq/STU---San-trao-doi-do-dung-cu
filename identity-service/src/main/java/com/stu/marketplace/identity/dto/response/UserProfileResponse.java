@@ -19,6 +19,9 @@ public class UserProfileResponse {
     private String fullName;
     private String phone;
     private String avatarUrl;
+    private String citizenId;
+    private java.time.LocalDate birthDate;
+    private String permanentAddress;
     private VerificationStatus verificationStatus;
     private AccountStatus accountStatus;
     private LocalDateTime verifiedAt;

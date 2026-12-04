@@ -12,7 +12,11 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findByIsActiveTrueOrderByParentIdAscNameAsc();
 
+    List<Category> findAllByOrderByParentIdAscNameAsc();
+
     Optional<Category> findBySlug(String slug);
 
     boolean existsBySlug(String slug);
+
+    boolean existsBySlugAndIdNot(String slug, Long id);
 }

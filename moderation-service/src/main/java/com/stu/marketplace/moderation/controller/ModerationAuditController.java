@@ -1,19 +1,21 @@
 package com.stu.marketplace.moderation.controller;
 
 import com.stu.marketplace.common.dto.ApiResponse;
+import com.stu.marketplace.moderation.dto.CreateModerationAuditLogRequest;
 import com.stu.marketplace.moderation.dto.ModerationAuditLogResponse;
 import com.stu.marketplace.moderation.dto.PagedResponse;
+import com.stu.marketplace.moderation.entity.ModerationAuditLog;
+import com.stu.marketplace.moderation.security.UserPrincipal;
 import com.stu.marketplace.moderation.service.ModerationAuditLogService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/moderation/audit-logs")
@@ -21,6 +23,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class ModerationAuditController {
 
     private final ModerationAuditLogService auditLogService;
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('MODERATOR', 'ADMIN')")
+    public ResponseEntity<ApiResponse<ModerationAuditLogResponse>> createAuditLog(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @Valid @RequestBody CreateModerationAuditLogRequest request
+    ) {
+        ModerationAuditLog entity = auditLogService.logAction(
+                userPrincipal.getId(),
+                request.getActionType(),
+                request.getTargetType(),
+                request.getTargetId(),
+                request.getReason()
+        );
+        return ResponseEntity.ok(ApiResponse.success("Moderation action logged successfully", ModerationAuditLogResponse.fromEntity(entity)));
+    }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MODERATOR', 'ADMIN')")

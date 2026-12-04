@@ -1,0 +1,1 @@
+export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { colors: { brand: 'var(--brand)', accent: 'var(--accent)', canvas: 'var(--canvas)', ink: 'var(--ink)' } } }, plugins: [] };

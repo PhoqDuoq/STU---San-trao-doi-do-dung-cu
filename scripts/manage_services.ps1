@@ -50,28 +50,63 @@ function Start-AllServices {
     Stop-AllServices
     Start-Sleep -Seconds 2
 
+    $envPath = Join-Path $PSScriptRoot "..\.env"
+    if (Test-Path -LiteralPath $envPath) {
+        Get-Content -LiteralPath $envPath | ForEach-Object {
+            if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+                $key = $Matches[1]
+                $value = $Matches[2].Trim()
+                if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
+                    $value = $value.Substring(1, $value.Length - 2)
+                }
+                [Environment]::SetEnvironmentVariable($key, $value, 'Process')
+            }
+        }
+    }
+
     $pidList = @()
-    $processClass = [wmiclass]"Win32_Process"
 
     foreach ($svc in $services) {
         $name = $svc.Name
         $port = $svc.Port
-        $jarRel = ".\$name\target\$name-1.0.0-SNAPSHOT.jar"
-        $logFile = "logs\$name.log"
+        $execJarRel = Join-Path $PSScriptRoot "..\$name\target\$name-1.0.0-SNAPSHOT-exec.jar"
+        $jarRel = Join-Path $PSScriptRoot "..\$name\target\$name-1.0.0-SNAPSHOT.jar"
+        $resolvedJar = if (Test-Path ([System.IO.Path]::GetFullPath($execJarRel))) {
+            [System.IO.Path]::GetFullPath($execJarRel)
+        } else {
+            [System.IO.Path]::GetFullPath($jarRel)
+        }
+        $logFile = Join-Path $logsDir "$name.log"
+        $resolvedLog = [System.IO.Path]::GetFullPath($logFile)
 
-        if (-not (Test-Path $jarRel)) {
-            Write-Error "JAR not found: $jarRel"
-            continue
+        if (-not (Test-Path $resolvedJar)) {
+            Write-Host "JAR not found: $resolvedJar. Compiling and packaging service with Maven..."
+            $moduleDir = Join-Path $PSScriptRoot "..\"
+            & mvn package -pl $name -DskipTests
+            if (-not (Test-Path $resolvedJar)) {
+                Write-Warning "Failed to build $name. Skipping..."
+                continue
+            }
         }
 
-        $cmd = "cmd.exe /c java -Xms128m -Xmx256m -jar $jarRel > $logFile 2>&1"
-        $result = $processClass.Create($cmd, $PWD.Path, $null)
-
-        if ($result.ReturnValue -eq 0) {
-            Write-Host "Started $name on port $port (CMD PID: $($result.ProcessId))"
-            $pidList += [PSCustomObject]@{ Service = $name; Port = $port; CmdPid = $result.ProcessId }
-        } else {
-            Write-Error "Failed to launch $name (WMI return code: $($result.ReturnValue))"
+        # Khoi dong an toan bang Start-Process (hoat dong 100% tren moi he dieu hanh Windows, khong bi chan WMI)
+        try {
+            $argList = @(
+                "/c",
+                "java",
+                "-Xms128m",
+                "-Xmx256m",
+                "-jar",
+                "`"$resolvedJar`"",
+                ">",
+                "`"$resolvedLog`"",
+                "2>&1"
+            )
+            $p = Start-Process -FilePath "cmd.exe" -ArgumentList $argList -WindowStyle Hidden -PassThru
+            Write-Host "Started $name on port $port (PID: $($p.Id))"
+            $pidList += [PSCustomObject]@{ Service = $name; Port = $port; CmdPid = $p.Id }
+        } catch {
+            Write-Error "Failed to launch $($name): $($_.Exception.Message)"
         }
     }
 

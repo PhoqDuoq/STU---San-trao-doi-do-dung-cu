@@ -16,8 +16,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -33,6 +31,7 @@ public class ListingService {
 
     private final ListingRepository listingRepository;
     private final CategoryRepository categoryRepository;
+    @SuppressWarnings("unused")
     private final ListingImageRepository imageRepository;
     private final ListingStatusHistoryRepository historyRepository;
     private final CategoryService categoryService;
@@ -312,8 +311,12 @@ public class ListingService {
         Specification<Listing> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Public catalog search unconditionally enforces PUBLISHED status; client query status is completely ignored
-            predicates.add(cb.equal(root.get("status"), ListingStatus.PUBLISHED));
+            // Public catalog search unconditionally enforces PUBLISHED status; staff can filter by specific status
+            if (isStaff && filter.getStatus() != null) {
+                predicates.add(cb.equal(root.get("status"), filter.getStatus()));
+            } else {
+                predicates.add(cb.equal(root.get("status"), ListingStatus.PUBLISHED));
+            }
 
             if (StringUtils.hasText(filter.getKeyword())) {
                 String pattern = "%" + filter.getKeyword().trim().toLowerCase() + "%";
