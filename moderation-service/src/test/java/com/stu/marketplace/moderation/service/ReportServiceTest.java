@@ -1,7 +1,6 @@
 package com.stu.marketplace.moderation.service;
 
 import com.stu.marketplace.common.exception.AppException;
-import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.moderation.dto.*;
 import com.stu.marketplace.moderation.entity.*;
 import com.stu.marketplace.moderation.repository.ReportRepository;
@@ -13,10 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.LocalDateTime;
@@ -144,6 +139,7 @@ class ReportServiceTest {
 
         ReportResponse response = reportService.assignReport(1L, moderatorPrincipal);
 
+        assertThat(response).isNotNull();
         assertThat(testReport.getStatus()).isEqualTo(ReportStatus.INVESTIGATING);
         assertThat(testReport.getAssignedModeratorId()).isEqualTo(999L);
         verify(auditLogService).logAction(eq(999L), eq("ASSIGN_REPORT"), eq("REPORT"), eq(1L), anyString());
@@ -175,6 +171,7 @@ class ReportServiceTest {
 
         ReportResponse response = reportService.resolveReport(1L, req, moderatorPrincipal);
 
+        assertThat(response).isNotNull();
         assertThat(testReport.getStatus()).isEqualTo(ReportStatus.RESOLVED);
         assertThat(testReport.getResolutionAction()).isEqualTo(ResolutionAction.CONTENT_REMOVED);
         assertThat(testReport.getResolvedAt()).isNotNull();
@@ -224,6 +221,7 @@ class ReportServiceTest {
 
         ReportResponse response = reportService.dismissReport(1L, req, moderatorPrincipal);
 
+        assertThat(response).isNotNull();
         assertThat(testReport.getStatus()).isEqualTo(ReportStatus.DISMISSED);
         assertThat(testReport.getResolutionAction()).isEqualTo(ResolutionAction.NO_ACTION);
         verify(auditLogService).logAction(eq(999L), eq("DISMISS_REPORT"), eq("REPORT"), eq(1L), anyString());

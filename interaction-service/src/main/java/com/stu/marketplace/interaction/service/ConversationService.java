@@ -4,7 +4,6 @@ import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.interaction.dto.*;
 import com.stu.marketplace.interaction.entity.Conversation;
-import com.stu.marketplace.interaction.entity.Message;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
 import com.stu.marketplace.interaction.repository.MessageRepository;
 import lombok.RequiredArgsConstructor;

@@ -8,11 +8,12 @@ import os
 import subprocess
 import sys
 import time
+import socket
 import urllib.error
 import urllib.request
 
 SERVICES = [
-    {"name": "identity-service", "port": 8081, "jar": "identity-service/target/identity-service-1.0.0-SNAPSHOT.jar"},
+    {"name": "identity-service", "port": 8081, "jar": "identity-service/target/identity-service-1.0.0-SNAPSHOT-exec.jar"},
     {"name": "listing-service", "port": 8082, "jar": "listing-service/target/listing-service-1.0.0-SNAPSHOT.jar"},
     {"name": "interaction-service", "port": 8083, "jar": "interaction-service/target/interaction-service-1.0.0-SNAPSHOT.jar"},
     {"name": "transaction-service", "port": 8084, "jar": "transaction-service/target/transaction-service-1.0.0-SNAPSHOT.jar"},
@@ -23,6 +24,33 @@ SERVICES = [
 
 LOGS_DIR = os.path.abspath("logs")
 PIDS_FILE = os.path.join(LOGS_DIR, "pids.json")
+
+def port_is_open(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.25)
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+def load_local_environment():
+    """Load ignored local .env values; never print their contents."""
+    env_path = os.path.abspath(".env")
+    if not os.path.isfile(env_path):
+        return
+
+    loaded = 0
+    with open(env_path, "r", encoding="utf-8-sig") as env_file:
+        for line in env_file:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = value
+                loaded += 1
+
+    if loaded:
+        print("Loaded local runtime settings from .env.")
 
 def stop_all():
     print("Stopping all services...")
@@ -40,29 +68,32 @@ def stop_all():
         except Exception as e:
             print(f"Error reading pids file: {e}")
 
-    # Also check by ports
-    for svc in SERVICES:
-        port = svc["port"]
-        try:
-            cmd = f'powershell -Command "Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object {{ Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }}"'
-            subprocess.run(cmd, shell=True, capture_output=True)
-        except Exception:
-            pass
     print("All services stopped.")
 
 def start_all():
-    stop_all()
-    time.sleep(2)
+    load_local_environment()
     os.makedirs(LOGS_DIR, exist_ok=True)
-    
+
     pids_list = []
+    if os.path.isfile(PIDS_FILE):
+        try:
+            with open(PIDS_FILE, "r", encoding="utf-8") as f:
+                previous = json.load(f)
+            pids_list = [item for item in previous if port_is_open(int(item.get("port", 0)))]
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            pids_list = []
+
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+    run_stamp = time.strftime("%Y%m%d-%H%M%S")
 
     for svc in SERVICES:
         name = svc["name"]
         port = svc["port"]
+        if port_is_open(port):
+            print(f"{name} is already listening on port {port}; leaving it running.")
+            continue
         jar_path = os.path.abspath(svc["jar"])
-        log_path = os.path.join(LOGS_DIR, f"{name}.log")
+        log_path = os.path.join(LOGS_DIR, f"{name}-{run_stamp}.log")
 
         if not os.path.exists(jar_path):
             print(f"ERROR: JAR not found: {jar_path}")
@@ -70,8 +101,11 @@ def start_all():
 
         log_file = open(log_path, "w", encoding="utf-8")
         args = ["java", "-Xms128m", "-Xmx256m", "-jar", jar_path]
+        if name == "api-gateway":
+            args.append("--spring.config.additional-location=file:api-gateway/src/main/resources/")
         
         proc = subprocess.Popen(args, stdout=log_file, stderr=subprocess.STDOUT, creationflags=flags)
+        log_file.close()
         print(f"Started {name} on port {port} (PID: {proc.pid})")
         pids_list.append({"name": name, "port": port, "pid": proc.pid})
 

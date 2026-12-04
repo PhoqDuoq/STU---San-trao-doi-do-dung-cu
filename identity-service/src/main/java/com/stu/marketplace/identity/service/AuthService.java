@@ -44,9 +44,15 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
+    private final EmailService emailService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        return register(request, null);
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request, String requestOrigin) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new AppException(ErrorCode.USER_ALREADY_EXISTS);
         }
@@ -85,11 +91,27 @@ public class AuthService {
                 .build();
         refreshTokenRepository.save(refreshToken);
 
+        // Phát sinh mã xác minh email và gửi tự động qua email STU
+        boolean emailSent = false;
+        String verificationMessage = "Chưa thể gửi email xác minh lúc này.";
+        try {
+            String verificationToken = tokenProvider.generateEmailVerificationToken(user.getId(), user.getEmail());
+            EmailService.EmailDispatchResult dispatchResult =
+                    emailService.sendVerificationEmail(user.getEmail(), user.getFullName(), verificationToken, requestOrigin);
+            emailSent = dispatchResult.sent();
+            verificationMessage = dispatchResult.message();
+        } catch (Exception e) {
+            log.warn("Không thể gửi email xác minh trong quá trình đăng ký cho {}: {}", user.getEmail(), e.getMessage());
+            verificationMessage = "Không thể gửi email xác minh lúc này: " + e.getMessage();
+        }
+
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(rawRefreshToken)
                 .expiresIn(tokenProvider.getExpirationMs() / 1000)
                 .user(mapToProfileResponse(user))
+                .verificationEmailSent(emailSent)
+                .verificationMessage(verificationMessage)
                 .build();
     }
 
@@ -186,7 +208,7 @@ public class AuthService {
     }
 
     @Transactional
-    public String forgotPassword(ForgotPasswordRequest request) {
+    public String forgotPassword(ForgotPasswordRequest request, String requestOrigin) {
         Optional<User> userOpt = userRepository.findByEmail(request.getEmail().trim().toLowerCase());
         if (userOpt.isEmpty()) {
             log.info("Password reset requested for non-existent email: {}", request.getEmail());
@@ -215,8 +237,19 @@ public class AuthService {
                 .build();
 
         passwordResetTokenRepository.save(resetToken);
-        log.info("Password reset token generated for user {}: {}", user.getEmail(), rawToken);
+        EmailService.EmailDispatchResult dispatch =
+                emailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), rawToken, requestOrigin);
+        if (!dispatch.sent()) {
+            // Do not leave a live token or apply the resend cooldown when no email was delivered.
+            resetToken.setUsedAt(LocalDateTime.now());
+            passwordResetTokenRepository.save(resetToken);
+            log.warn("Password reset email could not be delivered for user ID {}", user.getId());
+        }
         return rawToken;
+    }
+
+    public String forgotPassword(ForgotPasswordRequest request) {
+        return forgotPassword(request, null);
     }
 
     @Transactional
@@ -240,6 +273,80 @@ public class AuthService {
         refreshTokenRepository.revokeAllUserTokens(user.getId());
     }
 
+    @Transactional
+    public void changePassword(Long userId, com.stu.marketplace.identity.dto.request.ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS, "Mật khẩu hiện tại không chính xác");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(user);
+
+        log.info("Password changed successfully for user ID: {}", userId);
+    }
+
+    @Transactional
+    public UserProfileResponse verifyEmail(String token) {
+        if (!tokenProvider.validateEmailVerificationToken(token)) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS, "Mã xác minh email không hợp lệ hoặc đã hết hạn.");
+        }
+
+        Long userId = tokenProvider.getUserIdFromToken(token);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        user.setVerificationStatus(VerificationStatus.VERIFIED);
+        user.setVerifiedAt(LocalDateTime.now());
+        user = userRepository.save(user);
+
+        log.info("Xác minh email thành công cho tài khoản ID {}: {}", user.getId(), user.getEmail());
+        return mapToProfileResponse(user);
+    }
+
+    @Transactional
+    public void resendVerification(String email) {
+        resendVerification(email, null);
+    }
+
+    @Transactional
+    public java.util.Map<String, Object> resendVerification(String email, String requestOrigin) {
+        if (!StringUtils.hasText(email)) {
+            return java.util.Map.of("sent", false, "alreadyVerified", false, "message", "Vui lòng cung cấp địa chỉ email.");
+        }
+
+        Optional<User> userOpt = userRepository.findByEmail(email.trim().toLowerCase());
+        if (userOpt.isEmpty()) {
+            return java.util.Map.of(
+                    "sent", false,
+                    "alreadyVerified", false,
+                    "message", "Nếu tài khoản tồn tại, hệ thống sẽ gửi email xác minh."
+            );
+        }
+
+        User user = userOpt.get();
+        if (user.getVerificationStatus() == VerificationStatus.VERIFIED) {
+            return java.util.Map.of(
+                    "sent", false,
+                    "alreadyVerified", true,
+                    "message", "Tài khoản này đã được xác minh email trước đó."
+            );
+        }
+
+        String verificationToken = tokenProvider.generateEmailVerificationToken(user.getId(), user.getEmail());
+        EmailService.EmailDispatchResult result =
+                emailService.sendVerificationEmail(user.getEmail(), user.getFullName(), verificationToken, requestOrigin);
+
+        return java.util.Map.of(
+                "sent", result.sent(),
+                "alreadyVerified", false,
+                "message", result.message()
+        );
+    }
+
     public UserProfileResponse mapToProfileResponse(User user) {
         Set<String> roles = user.getRoles().stream()
                 .map(Role::getCode)
@@ -252,6 +359,9 @@ public class AuthService {
                 .fullName(user.getFullName())
                 .phone(user.getPhone())
                 .avatarUrl(user.getAvatarUrl())
+                .citizenId(user.getCitizenId())
+                .birthDate(user.getBirthDate())
+                .permanentAddress(user.getPermanentAddress())
                 .verificationStatus(user.getVerificationStatus())
                 .accountStatus(user.getAccountStatus())
                 .verifiedAt(user.getVerifiedAt())

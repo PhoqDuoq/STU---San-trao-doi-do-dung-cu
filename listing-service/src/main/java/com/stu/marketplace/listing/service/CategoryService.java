@@ -19,6 +19,13 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
+    public List<CategoryDto> getAllCategories() {
+        return categoryRepository.findAllByOrderByParentIdAscNameAsc().stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<CategoryDto> getAllActiveCategories() {
         return categoryRepository.findByIsActiveTrueOrderByParentIdAscNameAsc().stream()
                 .map(this::mapToDto)
@@ -53,6 +60,58 @@ public class CategoryService {
 
         category = categoryRepository.save(category);
         return mapToDto(category);
+    }
+
+    @Transactional
+    public CategoryDto updateCategory(Long id, CreateCategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        String newSlug = request.getSlug().trim().toLowerCase();
+        if (categoryRepository.existsBySlugAndIdNot(newSlug, id)) {
+            throw new AppException(ErrorCode.CATEGORY_SLUG_EXISTS);
+        }
+
+        Category parent = null;
+        if (request.getParentId() != null) {
+            if (request.getParentId().equals(id)) {
+                throw new AppException(ErrorCode.BAD_REQUEST, "Danh mục không thể làm cha của chính nó");
+            }
+            parent = categoryRepository.findById(request.getParentId())
+                    .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+        }
+
+        category.setName(request.getName().trim());
+        category.setSlug(newSlug);
+        category.setParent(parent);
+        if (request.getIsActive() != null) {
+            category.setIsActive(request.getIsActive());
+        }
+
+        category = categoryRepository.save(category);
+        return mapToDto(category);
+    }
+
+    @Transactional
+    public CategoryDto toggleCategoryStatus(Long id, Boolean active) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        if (active != null) {
+            category.setIsActive(active);
+        } else {
+            category.setIsActive(!Boolean.TRUE.equals(category.getIsActive()));
+        }
+
+        category = categoryRepository.save(category);
+        return mapToDto(category);
+    }
+
+    @Transactional
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+        categoryRepository.delete(category);
     }
 
     public CategoryDto mapToDto(Category c) {

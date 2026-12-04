@@ -3,7 +3,6 @@ package com.stu.marketplace.billing.service;
 import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.billing.dto.CreateInvoiceRequest;
 import com.stu.marketplace.billing.dto.InvoiceResponse;
-import com.stu.marketplace.billing.dto.PagedResponse;
 import com.stu.marketplace.billing.entity.FeePackage;
 import com.stu.marketplace.billing.entity.Invoice;
 import com.stu.marketplace.billing.entity.InvoiceStatus;
@@ -17,8 +16,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.math.BigDecimal;
@@ -169,6 +166,7 @@ class InvoiceServiceTest {
 
         InvoiceResponse response = invoiceService.cancelInvoice(1L, testSeller);
 
+        assertThat(response).isNotNull();
         assertThat(testInvoice.getStatus()).isEqualTo(InvoiceStatus.EXPIRED);
         verify(invoiceRepository).save(testInvoice);
     }

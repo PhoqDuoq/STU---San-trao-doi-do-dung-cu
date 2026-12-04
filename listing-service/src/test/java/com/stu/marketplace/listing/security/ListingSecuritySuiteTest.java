@@ -21,8 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -250,6 +248,7 @@ public class ListingSecuritySuiteTest {
 
     @Test
     @DisplayName("SEC-03: Public searchListings unconditionally enforces status=PUBLISHED")
+    @SuppressWarnings("unchecked")
     void testSearchListings_PublicQuery_OnlyPublished() {
         ListingFilterRequest filter = new ListingFilterRequest();
         filter.setStatus(ListingStatus.PENDING_REVIEW); // Attempt to query pending listings!
