@@ -2026,7 +2026,7 @@ export function AdminDashboardPage() {
                                           }}
                                           style={{ padding: '3px 8px', fontSize: 12, color: '#dc2626' }}
                                         >
-                                          Tắt do vi phạm
+                                          Cấm tài khoản
                                         </button>
                                       )}
                                       <button

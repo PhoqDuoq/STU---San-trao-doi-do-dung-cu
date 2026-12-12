@@ -148,7 +148,7 @@ export function RegisterPage() {
             </h1>
             <p>
               Xin chào <strong>{registeredInfo.fullName}</strong>
-              {registeredInfo.studentCode ? ` (${registeredInfo.studentCode})` : ''}. Tài khoản sinh viên STU của bạn đã được khởi tạo.
+              {registeredInfo.studentCode ? ` (${registeredInfo.studentCode})` : ''}.
             </p>
           </div>
 
@@ -360,7 +360,7 @@ export function RegisterPage() {
                 />
               </div>
               <p id="fullName-hint" className="field-hint">
-                Tên đầy đủ hiển thị với người mua và người bán tin đăng.
+                Tên đầy đủ của người dùng
               </p>
               {message('fullName')}
             </div>
@@ -384,7 +384,7 @@ export function RegisterPage() {
                   />
                 </div>
                 <p id="email-hint" className="field-hint">
-                  Dùng để đăng nhập và nhận thông báo xác thực.
+                  Email đăng nhập
                 </p>
                 {message('email')}
               </div>
@@ -440,7 +440,7 @@ export function RegisterPage() {
                   />
                 </div>
                 <p id="studentCode-hint" className="field-hint">
-                  5–20 ký tự (có thể cập nhật sau khi xác minh thẻ SV).
+                  5–20 ký tự có trên thẻ sinh viên
                 </p>
                 {message('studentCode')}
               </div>
@@ -456,9 +456,6 @@ export function RegisterPage() {
                     placeholder="Ví dụ: 0901234567"
                   />
                 </div>
-                <p id="phone-hint" className="field-hint">
-                  Đầu số 0 hoặc +84 để người mua gọi trực tiếp.
-                </p>
                 {message('phone')}
               </div>
             </div>
@@ -468,8 +465,7 @@ export function RegisterPage() {
           <div className="register-explainer">
             <ShieldCheck size={22} aria-hidden="true" />
             <p>
-              Sau khi hoàn tất đăng ký, hệ thống sẽ gửi email xác thực đến hòm thư của bạn — chỉ cần mở thư và nhấn{' '}
-              <strong>"Verify Email"</strong> là tài khoản sinh viên STU sẽ được kích hoạt ngay.
+              Sau khi hoàn tất đăng ký, hệ thống sẽ gửi email xác thực đến hòm thư của bạn để xác minh tài khoản.
             </p>
           </div>
 

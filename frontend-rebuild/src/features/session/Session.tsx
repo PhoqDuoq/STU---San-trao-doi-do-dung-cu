@@ -1,6 +1,7 @@
+import axios from 'axios';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Eye, EyeOff, LogIn } from 'lucide-react';
+import { Ban, CheckCircle2, Eye, EyeOff, LogIn, X } from 'lucide-react';
 import { errorText, publicApi, type Envelope } from '@/shared/api';
 import { Button } from '@/shared/ui';
 import { clearSession, isCurrentSession, sessionGeneration, protectedApi, safeReturn, saveSession, type AuthResult, type SessionUser } from './client';
@@ -39,6 +40,7 @@ export function LoginPage() {
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const [params] = useSearchParams(); const location = useLocation(); const navigate = useNavigate(); const session = useSession();
   const [visible, setVisible] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [bannedModalMessage, setBannedModalMessage] = useState<string | null>(null);
   const [username, setUsername] = useState(''); const [password, setPassword] = useState('');
   const isVerified = params.get('verified') === 'true' || Boolean(location.state?.verifiedSuccess) || Boolean(location.state?.notice);
   const target = safeReturn(params.get('redirect') || (isVerified ? '/account/profile' : '/account'));
@@ -58,9 +60,65 @@ export function LoginPage() {
       if (!active.current || !isCurrentSession(origin)) return;
       if (!data.success || !data.data?.accessToken) throw new Error(data.message || 'Đăng nhập không thành công.');
       saveSession(data.data); window.dispatchEvent(new Event('stu:session-changed')); navigate(target, { replace: true });
-    } catch (cause) { setError('Đăng nhập không thành công. Kiểm tra thông tin hoặc kết nối rồi thử lại.'); }
+    } catch (cause) {
+      if (axios.isAxiosError(cause)) {
+        const status = cause.response?.status;
+        const serverMsg = String(cause.response?.data?.message || '');
+        const isBanned =
+          status === 403 ||
+          status === 423 ||
+          /locked|suspended|disabled|ban|khóa|vô hiệu/i.test(serverMsg);
+        if (isBanned) {
+          setBannedModalMessage(
+            serverMsg ||
+              'Tài khoản của bạn hiện đang bị khóa hoặc tạm ngừng hoạt động do vi phạm quy định cộng đồng STU Marketplace.'
+          );
+          return;
+        }
+      }
+      setError('Đăng nhập không thành công. Kiểm tra thông tin hoặc kết nối rồi thử lại.');
+    }
     finally { lock.current = false; if (active.current) setBusy(false); }
-  }}><label>Email hoặc mã sinh viên<input autoComplete="username" required value={username} onChange={event => setUsername(event.target.value)}/></label><label htmlFor="login-password">Mật khẩu</label><div className="password-field"><input id="login-password" type={visible ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/><button type="button" className="icon-button" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}</button></div>{error && <p role="alert" className="field-error">{error}</p>}<Button className="primary" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button><p className="auth-switch">Chưa có tài khoản? <Link to={`/register${params.has('redirect') ? `?redirect=${encodeURIComponent(target)}` : ''}`}>Tạo tài khoản</Link></p><Link to="/forgot-password">Quên mật khẩu?</Link></form></section>;
+  }}><label>Email hoặc mã sinh viên<input autoComplete="username" required value={username} onChange={event => setUsername(event.target.value)}/></label><label htmlFor="login-password">Mật khẩu</label><div className="password-field"><input id="login-password" type={visible ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/><button type="button" className="icon-button" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}</button></div>{error && <p role="alert" className="field-error">{error}</p>}<Button className="primary" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button><p className="auth-switch">Chưa có tài khoản? <Link to={`/register${params.has('redirect') ? `?redirect=${encodeURIComponent(target)}` : ''}`}>Tạo tài khoản</Link></p><Link to="/forgot-password">Quên mật khẩu?</Link></form>
+  {bannedModalMessage && (
+    <div
+      style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.55)', padding: 16 }}
+      onClick={() => setBannedModalMessage(null)}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="banned-account-title"
+        onClick={e => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 440, background: '#ffffff', borderRadius: 16, border: '1px solid #fecdd3', boxShadow: '0 20px 50px rgba(15, 23, 42, 0.2)', overflow: 'hidden' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', background: '#fff1f2', borderBottom: '1px solid #ffe4e6' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#be123c' }}>
+            <Ban size={20} aria-hidden="true" />
+            <h2 id="banned-account-title" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Tài khoản bị cấm đăng nhập</h2>
+          </div>
+          <button type="button" className="icon-button" aria-label="Đóng" onClick={() => setBannedModalMessage(null)} style={{ minWidth: 32, minHeight: 32 }}>
+            <X size={18} />
+          </button>
+        </div>
+        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ margin: 0, fontSize: 14, color: '#334155', lineHeight: 1.6 }}>
+            Tài khoản của bạn hiện đã bị khóa và không thể đăng nhập vào hệ thống STU Marketplace.
+          </p>
+          <p style={{ margin: 0, fontSize: 13, color: '#9f1239', background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: 8, padding: '10px 12px' }}>
+            Chi tiết: {bannedModalMessage}
+          </p>
+          <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>
+            Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ Ban Quản Trị hoặc Phòng Công tác Sinh viên STU để được hỗ trợ.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button className="primary" onClick={() => setBannedModalMessage(null)}>Đã hiểu</Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )}
+  </section>;
 }
 
 export function ForgotPasswordPage() {

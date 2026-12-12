@@ -311,18 +311,28 @@ public class ListingService {
         Specification<Listing> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // Public catalog search unconditionally enforces PUBLISHED status; staff can filter by specific status
+            // Public catalog search enforces PUBLISHED (or SOLD when viewing a seller's profile); staff can filter by any status
             if (isStaff && filter.getStatus() != null) {
                 predicates.add(cb.equal(root.get("status"), filter.getStatus()));
+            } else if (filter.getSellerId() != null && filter.getStatus() == ListingStatus.SOLD) {
+                predicates.add(cb.equal(root.get("status"), ListingStatus.SOLD));
             } else {
                 predicates.add(cb.equal(root.get("status"), ListingStatus.PUBLISHED));
             }
 
+            if (filter.getSellerId() != null) {
+                predicates.add(cb.equal(root.get("sellerId"), filter.getSellerId()));
+            }
+
             if (StringUtils.hasText(filter.getKeyword())) {
-                String pattern = "%" + filter.getKeyword().trim().toLowerCase() + "%";
-                Predicate titlePredicate = cb.like(cb.lower(root.get("title")), pattern);
-                Predicate descPredicate = cb.like(cb.lower(root.get("description")), pattern);
-                predicates.add(cb.or(titlePredicate, descPredicate));
+                String[] tokens = filter.getKeyword().trim().toLowerCase().split("\\s+");
+                for (String token : tokens) {
+                    if (token.isEmpty()) continue;
+                    String pattern = "%" + token + "%";
+                    Predicate titlePredicate = cb.like(cb.lower(root.get("title")), pattern);
+                    Predicate descPredicate = cb.like(cb.lower(root.get("description")), pattern);
+                    predicates.add(cb.or(titlePredicate, descPredicate));
+                }
             }
 
             if (filter.getCategoryId() != null) {
