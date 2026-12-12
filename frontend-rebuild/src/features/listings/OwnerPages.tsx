@@ -3,12 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form';
 import { Camera, ClipboardList, ImageOff, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useSession, SignInPrompt } from '@/features/session/Session';
-import { sessionGeneration, isCurrentSession } from '@/features/session/client';
+import { sessionGeneration, isCurrentSession, protectedApi } from '@/features/session/client';
 import { getData, errorText, money, displayDate, conditionLabels, isDisplayableImageUrl, type Category, type Listing } from '@/shared/api';
 import { useResource } from '@/shared/useResource';
 import { Button, Feedback, Modal } from '@/shared/ui';
 import { Pagination } from '@/features/marketplace/components';
-import { listingSchema, ownerApi, statusLabels } from './ownerApi';
+import { listingSchema, ownerApi, statusLabels, markRejectedListingsSeen } from './ownerApi';
 import './owner.css';
 
 async function processImageFile(file: File): Promise<{ storageKey: string; mimeType: string }> {
@@ -168,13 +168,27 @@ function ListingEditor({ listing }: { listing?: Listing }) {
     lock.current = true; setBusy(true); setError(''); const origin = sessionGeneration();
     try {
       let result: Listing;
+      const needsPaymentForReview = submitForReview && (!listing || ['DRAFT', 'REJECTED'].includes(listing.status));
       if (listing) {
         result = await ownerApi.update(listing.id, fields, images);
-        if (submitForReview && ['DRAFT', 'REJECTED'].includes(listing.status)) {
-          result = await ownerApi.review(listing.id);
-        }
       } else {
-        result = await ownerApi.create(fields, submitForReview, images);
+        result = await ownerApi.create(fields, false, images);
+      }
+      if (needsPaymentForReview) {
+        const payRes = await protectedApi.post<{ success: boolean; data?: { paymentUrl?: string } }>(
+          '/api/v1/billing/vnpay/create',
+          {
+            listingId: result.id,
+            amount: 10000,
+            returnUrl: `${window.location.origin}/payment/vnpay-return`,
+          }
+        );
+        const paymentUrl = payRes.data?.data?.paymentUrl;
+        if (!paymentUrl) {
+          throw new Error('Không tạo được liên kết thanh toán VNPay.');
+        }
+        window.location.href = paymentUrl;
+        return;
       }
       if (isCurrentSession(origin)) {
         const messageNotice = result.status === 'PENDING_REVIEW'
@@ -324,7 +338,13 @@ function MyListings() {
   const [status, setStatus] = useState('ALL');
   const session = useSession(); const resource = useResource(useCallback(signal => ownerApi.mine(page, signal), [page, session.user?.id]));
   useEffect(() => { document.title = 'Tin của tôi | STU Marketplace'; }, []);
-  return <section className="container seller-workspace"><nav className="breadcrumb" aria-label="Đường dẫn"><Link to="/">Trang chủ</Link><span>/</span><span>Tin của tôi</span></nav><div className="seller-heading"><div><h1>Tin của tôi</h1><p>Theo dõi và quản lý các sản phẩm đang bán.</p></div><Link className="button primary" to="/listings/new"><Plus size={18} aria-hidden="true"/>Đăng tin mới</Link></div>{resource.loading ? <p role="status" className="r2-loading">Đang tải tin của bạn…</p> : resource.error ? <Feedback error={resource.error} retry={resource.retry}/> : resource.data?.content.length ? <><p>{resource.data.totalElements} tin · Tất cả trạng thái</p><div className="owner-status-tabs" aria-label="Lọc trạng thái các tin trên trang này">{[['ALL', 'Tất cả'], ...Object.entries(statusLabels)].map(([value, label]) => <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>)}</div><p className="owner-filter-hint">Lọc trạng thái các tin trên trang này.</p>{status !== 'ALL' && !resource.data.content.some(item => item.status === status) && <p className="owner-filter-empty" role="status">Không có tin ở trạng thái này trên trang hiện tại.</p>}<div className="owned-list">{resource.data.content.filter(item => status === 'ALL' || item.status === status).map(listing => <article className="owned-card" key={listing.id}>
+  const rejectedOnPage = (resource.data?.content || []).filter(item => item.status === 'REJECTED' || item.status === 'REMOVED');
+  useEffect(() => {
+    if (session.user?.id && rejectedOnPage.length > 0) {
+      markRejectedListingsSeen(session.user.id, rejectedOnPage.map(item => item.id));
+    }
+  }, [session.user?.id, rejectedOnPage.length]);
+  return <section className="container seller-workspace"><nav className="breadcrumb" aria-label="Đường dẫn"><Link to="/">Trang chủ</Link><span>/</span><span>Tin của tôi</span></nav><div className="seller-heading"><div><h1>Tin của tôi</h1><p>Theo dõi và quản lý các sản phẩm đang bán.</p></div><Link className="button primary" to="/listings/new"><Plus size={18} aria-hidden="true"/>Đăng tin mới</Link></div>{rejectedOnPage.length > 0 && <div role="alert" style={{ background: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', borderRadius: 12, padding: '12px 16px', marginBottom: 16, fontSize: 14 }}>Có <strong>{rejectedOnPage.length}</strong> tin đăng của bạn đã bị từ chối hoặc gỡ do vi phạm quy định. Vui lòng kiểm tra trạng thái bên dưới.</div>}{resource.loading ? <p role="status" className="r2-loading">Đang tải tin của bạn…</p> : resource.error ? <Feedback error={resource.error} retry={resource.retry}/> : resource.data?.content.length ? <><p>{resource.data.totalElements} tin · Tất cả trạng thái</p><div className="owner-status-tabs" aria-label="Lọc trạng thái các tin trên trang này">{[['ALL', 'Tất cả'], ...Object.entries(statusLabels)].map(([value, label]) => <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>)}</div><p className="owner-filter-hint">Lọc trạng thái các tin trên trang này.</p>{status !== 'ALL' && !resource.data.content.some(item => item.status === status) && <p className="owner-filter-empty" role="status">Không có tin ở trạng thái này trên trang hiện tại.</p>}<div className="owned-list">{resource.data.content.filter(item => status === 'ALL' || item.status === status).map(listing => <article className="owned-card" key={listing.id}>
     {isDisplayableImageUrl(listing.images?.[0]?.storageKey) ? (
       <div className="owned-thumb-wrapper">
         <img src={listing.images[0].storageKey} alt={listing.title} className="owned-thumb" />

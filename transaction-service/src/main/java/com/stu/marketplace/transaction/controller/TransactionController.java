@@ -51,6 +51,15 @@ public class TransactionController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @GetMapping("/disputes")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public ResponseEntity<ApiResponse<PagedResponse<TransactionResponse>>> getDisputedTransactions(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        PagedResponse<TransactionResponse> response = transactionService.getDisputedTransactions(page, size);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
     @GetMapping("/{id}/timeline")
     public ResponseEntity<ApiResponse<List<TimelineResponse>>> getTransactionTimeline(
             @AuthenticationPrincipal UserPrincipal principal,

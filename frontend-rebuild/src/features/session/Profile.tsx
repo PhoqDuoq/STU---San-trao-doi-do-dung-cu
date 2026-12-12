@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ChevronRight, History, KeyRound, Lock, LogOut, ShieldCheck, UserCheck, UserRound } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, History, KeyRound, Lock, LogOut, Monitor, ShieldCheck, Smartphone, UserCheck, UserRound } from 'lucide-react';
 import { clearSession, isCurrentSession, protectedApi, sessionGeneration } from './client';
 import { useSession } from './Session';
 import { type Envelope, errorText, publicApi } from '@/shared/api';
@@ -886,26 +886,47 @@ function AccountSettingsTab({ profile }: { profile: Profile }) {
 }
 
 /* 3. Tab: Quản lý lịch sử đăng nhập */
+function detectCurrentDevice() {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+
+  let os = 'Thiết bị không xác định';
+  if (/Windows NT 10\.0/i.test(ua)) os = 'Windows 10/11';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/iPhone/i.test(ua)) os = 'iPhone (iOS)';
+  else if (/iPad/i.test(ua)) os = 'iPad (iPadOS)';
+  else if (/Android/i.test(ua)) {
+    const match = ua.match(/Android\s([\d.]+)/i);
+    os = match ? `Android ${match[1]}` : 'Android';
+  } else if (/Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Trình duyệt web';
+  if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+  else if (/CocCoc/i.test(ua)) browser = 'Cốc Cốc';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Google Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Mozilla Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const loginTime = `Đang hoạt động · ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} - ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  return {
+    id: 'current-device',
+    name: `${os} (${browser})`,
+    loginTime,
+    location: 'Phiên đăng nhập hiện tại',
+    isMobile,
+    isCurrent: true,
+  };
+}
+
 function LoginHistoryTab() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [showLogoutAllModal, setShowLogoutAllModal] = useState(false);
   const [countdown, setCountdown] = useState(5);
-  const [sessionList, setSessionList] = useState([
-    {
-      id: 'current-device',
-      name: 'Windows 10.0 (Chrome / Edge)',
-      loginTime: 'Đăng nhập lúc 17/11/2026 - 22:05',
-      location: 'Ho Chi Minh City, Vietnam',
-      isCurrent: true
-    },
-    {
-      id: 'device-2',
-      name: 'Android 16',
-      loginTime: 'Đăng nhập bằng SĐT lúc 08/10/2026 - 06:39',
-      location: 'Ho Chi Minh City, Vietnam',
-      isCurrent: false
-    }
-  ]);
+  const [sessionList, setSessionList] = useState(() => [detectCurrentDevice()]);
 
   // Bộ đếm lùi 5 giây khi mở popup Đăng xuất tất cả
   useEffect(() => {
@@ -961,7 +982,7 @@ function LoginHistoryTab() {
           <h2 className="section-title">Thiết bị hiện tại</h2>
           <div className="session-device-card current">
             <div className="device-icon">
-              <UserRound size={22} color="#0284c7" />
+              {currentDevice.isMobile ? <Smartphone size={22} color="#0284c7" /> : <Monitor size={22} color="#0284c7" />}
             </div>
             <div className="device-details">
               <div className="device-name-row">

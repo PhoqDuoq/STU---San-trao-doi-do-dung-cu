@@ -31,5 +31,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
 
     List<Transaction> findByListingIdOrderByCreatedAtDesc(Long listingId);
 
+    Page<Transaction> findByStatusOrderByCreatedAtDesc(TransactionStatus status, Pageable pageable);
+
     boolean existsByListingIdAndStatusIn(Long listingId, Collection<TransactionStatus> statuses);
 }
