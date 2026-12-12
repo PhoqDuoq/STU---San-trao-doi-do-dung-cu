@@ -115,6 +115,22 @@ public class ReportService {
 
     @Transactional
     public ReportResponse resolveReport(Long id, ResolveReportRequest req, UserPrincipal moderator) {
+        return resolveReport(id, req, moderator, resolveCurrentAuthHeader());
+    }
+
+    private String resolveCurrentAuthHeader() {
+        try {
+            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+                return sra.getRequest().getHeader("Authorization");
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    @Transactional
+    public ReportResponse resolveReport(Long id, ResolveReportRequest req, UserPrincipal moderator, String authHeader) {
         Report report = reportRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.REPORT_NOT_FOUND, "Report not found with id: " + id));
 
@@ -141,6 +157,7 @@ public class ReportService {
                         .reason(req.getResolutionNotes())
                         .durationDays(7) // Standard 7-day temporary ban
                         .build(), moderator.getId());
+                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), authHeader);
             } else if (req.getResolutionAction() == ResolutionAction.USER_PERMANENTLY_BANNED) {
                 penaltyService.issuePenalty(IssuePenaltyRequest.builder()
                         .userId(report.getTargetId())
@@ -148,6 +165,7 @@ public class ReportService {
                         .penaltyType(PenaltyType.PERMANENT_BAN)
                         .reason(req.getResolutionNotes())
                         .build(), moderator.getId());
+                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), authHeader);
             } else if (req.getResolutionAction() == ResolutionAction.WARNING_SENT) {
                 penaltyService.issuePenalty(IssuePenaltyRequest.builder()
                         .userId(report.getTargetId())
@@ -156,6 +174,9 @@ public class ReportService {
                         .reason(req.getResolutionNotes())
                         .build(), moderator.getId());
             }
+        } else if (report.getTargetType() == ReportTargetType.LISTING
+                && req.getResolutionAction() == ResolutionAction.CONTENT_REMOVED) {
+            removeListingInListingService(report.getTargetId(), req.getResolutionNotes(), authHeader);
         }
 
         auditLogService.logAction(
@@ -167,6 +188,53 @@ public class ReportService {
         );
 
         return ReportResponse.fromEntity(saved);
+    }
+
+    private void lockUserInIdentityService(Long userId, String reason, String authHeader) {
+        if (authHeader == null || authHeader.isBlank()) return;
+        try {
+            String encodedReason = java.net.URLEncoder.encode(
+                    reason != null && !reason.isBlank() ? reason : "Vi phạm quy định cộng đồng STU",
+                    java.nio.charset.StandardCharsets.UTF_8);
+            String url = "http://localhost:8081/api/v1/users/admin/" + userId + "/status?active=false&reason=" + encodedReason;
+            sendPatchRequest(url, "", authHeader);
+        } catch (Exception e) {
+            log.warn("Could not sync user lock to identity-service for userId={}: {}", userId, e.getMessage());
+        }
+    }
+
+    private void removeListingInListingService(Long listingId, String reason, String authHeader) {
+        if (authHeader == null || authHeader.isBlank()) return;
+        try {
+            String safeReason = (reason != null && !reason.isBlank() ? reason : "Vi phạm quy định đăng tin STU")
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"");
+            String body = "{\"status\":\"REJECTED\",\"reason\":\"" + safeReason + "\"}";
+            String url = "http://localhost:8082/api/v1/listings/" + listingId + "/moderate";
+            sendPatchRequest(url, body, authHeader);
+        } catch (Exception e) {
+            log.warn("Could not sync listing removal to listing-service for listingId={}: {}", listingId, e.getMessage());
+        }
+    }
+
+    private void sendPatchRequest(String url, String jsonBody, String authHeader) throws Exception {
+        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(3))
+                .build();
+        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(url))
+                .timeout(java.time.Duration.ofSeconds(5))
+                .header("Authorization", authHeader)
+                .header("Content-Type", "application/json")
+                .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString(jsonBody))
+                .build();
+        java.net.http.HttpResponse<String> response =
+                client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() >= 400) {
+            log.warn("Cross-service PATCH {} returned status {}: {}", url, response.statusCode(), response.body());
+        } else {
+            log.info("Cross-service PATCH {} succeeded with status {}", url, response.statusCode());
+        }
     }
 
     @Transactional

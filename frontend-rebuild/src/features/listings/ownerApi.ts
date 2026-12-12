@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { protectedApi } from '@/features/session/client';
+import { useSession } from '@/features/session/Session';
 import type { Envelope, Listing, Page } from '@/shared/api';
 
 export const listingSchema = z.object({
@@ -28,3 +30,87 @@ export const ownerApi = {
   review: (id: number) => unwrap<Listing>(protectedApi.post(`/api/v1/listings/${id}/submit-review`)),
   status: (id: number, status: 'HIDDEN' | 'PUBLISHED' | 'SOLD') => unwrap<Listing>(protectedApi.patch(`/api/v1/listings/${id}/status`, { status })),
 };
+
+const seenKey = (userId: number) => `stu:seen-rejected-listings:${userId}`;
+
+function readSeenIds(userId: number): Set<number> {
+  try {
+    const raw = localStorage.getItem(seenKey(userId));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'number') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function markRejectedListingsSeen(userId: number, ids: number[]) {
+  if (!userId || !ids.length) return;
+  const seen = readSeenIds(userId);
+  let changed = false;
+  for (const id of ids) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      changed = true;
+    }
+  }
+  if (changed) {
+    try {
+      localStorage.setItem(seenKey(userId), JSON.stringify([...seen]));
+    } catch {
+      // Ignore storage quota errors
+    }
+    window.dispatchEvent(new Event('stu:listing-alerts-changed'));
+  }
+}
+
+export function useUnseenRejectedListingsCount() {
+  const session = useSession();
+  const [count, setCount] = useState(0);
+  const userId = session.status === 'authenticated' ? session.user?.id : undefined;
+
+  useEffect(() => {
+    if (!userId) {
+      setCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    let controller = new AbortController();
+
+    const refresh = () => {
+      controller.abort();
+      controller = new AbortController();
+      void protectedApi
+        .get<Envelope<Page<Listing>>>('/api/v1/listings/my-listings', {
+          params: { page: 0, size: 50 },
+          signal: controller.signal,
+        })
+        .then(({ data }) => {
+          if (cancelled || !data.success || !data.data) return;
+          const seen = readSeenIds(userId);
+          const unseen = (data.data.content || []).filter(
+            (item) => (item.status === 'REJECTED' || item.status === 'REMOVED') && !seen.has(item.id)
+          ).length;
+          setCount(unseen);
+        })
+        .catch(() => {
+          // Ignore transient polling or abort errors
+        });
+    };
+
+    refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, 20000);
+    window.addEventListener('stu:listing-alerts-changed', refresh);
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('stu:listing-alerts-changed', refresh);
+    };
+  }, [userId]);
+
+  return count;
+}
