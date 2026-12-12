@@ -14,6 +14,7 @@ public class ListingFilterRequest {
 
     private String keyword;
     private Long categoryId;
+    private Long sellerId;
     private BigDecimal minPrice;
     private BigDecimal maxPrice;
     private ItemCondition condition;

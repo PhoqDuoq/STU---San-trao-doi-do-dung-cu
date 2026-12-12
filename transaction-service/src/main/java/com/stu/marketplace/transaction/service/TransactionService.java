@@ -325,6 +325,24 @@ public class TransactionService {
     }
 
     @Transactional(readOnly = true)
+    public PagedResponse<TransactionResponse> getDisputedTransactions(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Transaction> txPage = transactionRepository.findByStatusOrderByCreatedAtDesc(TransactionStatus.DISPUTED, pageable);
+        List<TransactionResponse> content = txPage.getContent().stream()
+                .map(t -> mapToResponse(t, null))
+                .collect(Collectors.toList());
+
+        return PagedResponse.<TransactionResponse>builder()
+                .content(content)
+                .page(txPage.getNumber())
+                .size(txPage.getSize())
+                .totalElements(txPage.getTotalElements())
+                .totalPages(txPage.getTotalPages())
+                .last(txPage.isLast())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
     public List<TimelineResponse> getTransactionTimeline(Long userId, boolean isStaff, Long transactionId) {
         Transaction tx = getExistingTransaction(transactionId);
 

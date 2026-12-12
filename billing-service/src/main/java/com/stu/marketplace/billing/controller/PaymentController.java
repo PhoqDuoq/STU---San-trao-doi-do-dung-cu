@@ -6,6 +6,8 @@ import com.stu.marketplace.billing.dto.PaymentTransactionResponse;
 import com.stu.marketplace.billing.dto.ProcessPaymentRequest;
 import com.stu.marketplace.billing.security.UserPrincipal;
 import com.stu.marketplace.billing.service.PaymentService;
+import com.stu.marketplace.billing.service.VnPayService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -13,12 +15,39 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final VnPayService vnPayService;
+
+    @PostMapping("/api/v1/billing/vnpay/create")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createVnPayPayment(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request,
+            @AuthenticationPrincipal UserPrincipal user
+    ) {
+        Long listingId = Long.valueOf(String.valueOf(body.get("listingId")));
+        Long amount = body.get("amount") != null ? Long.valueOf(String.valueOf(body.get("amount"))) : 10000L;
+        String returnUrl = body.get("returnUrl") != null ? String.valueOf(body.get("returnUrl")) : null;
+        String clientIp = request.getHeader("X-Forwarded-For");
+        if (clientIp == null || clientIp.isBlank()) {
+            clientIp = request.getRemoteAddr();
+        }
+        Map<String, Object> result = vnPayService.createPaymentUrl(listingId, amount, returnUrl, clientIp, user);
+        return ResponseEntity.ok(ApiResponse.success("VNPay payment URL created", result));
+    }
+
+    @GetMapping("/api/v1/billing/vnpay/return")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleVnPayReturn(
+            @RequestParam Map<String, String> params
+    ) {
+        Map<String, Object> result = vnPayService.verifyReturn(params);
+        return ResponseEntity.ok(ApiResponse.success("VNPay return verified", result));
+    }
 
     @PostMapping({"/api/v1/billing/invoices/{id}/pay", "/api/v1/invoices/{id}/pay"})
     public ResponseEntity<ApiResponse<PaymentTransactionResponse>> payInvoice(

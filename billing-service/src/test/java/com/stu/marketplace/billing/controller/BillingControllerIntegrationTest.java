@@ -85,7 +85,7 @@ class BillingControllerIntegrationTest {
 
         FeePackageController feePackageController = new FeePackageController(feePackageService);
         InvoiceController invoiceController = new InvoiceController(invoiceService);
-        PaymentController paymentController = new PaymentController(paymentService);
+        PaymentController paymentController = new PaymentController(paymentService, null);
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(feePackageController, invoiceController, paymentController)

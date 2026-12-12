@@ -201,18 +201,16 @@ export async function getDisputes(): Promise<DisputeTransactionItem[]> {
 
   try {
     const res = await protectedApi.get<Envelope<Page<DisputeTransactionItem> | DisputeTransactionItem[]>>(
-      '/api/v1/transactions/my-transactions',
-      { params: { status: 'DISPUTED' } }
+      '/api/v1/transactions/disputes',
+      { params: { page: 0, size: 50 } }
     );
     if (res.data?.success && res.data.data) {
-      const liveItems = extractList<DisputeTransactionItem>(res.data.data);
-      if (liveItems.length > 0) return liveItems;
+      return extractList<DisputeTransactionItem>(res.data.data);
     }
-    // Transaction service doesn't have an admin-wide list, fallback to mock disputes
-    return mockGetDisputes();
+    return [];
   } catch (err) {
-    console.warn('[ModeratorApi] getDisputes live request failed, falling back to mock:', err);
-    return mockGetDisputes();
+    console.warn('[ModeratorApi] getDisputes live request failed:', err);
+    return [];
   }
 }
 
@@ -539,8 +537,37 @@ export async function getAuditLogs(filter?: AuditLogFilter): Promise<ModerationA
  * 7. Metrics Overview
  */
 export async function getMetrics(): Promise<ModeratorMetrics> {
-  // Always derive metrics from state
-  return mockGetMetrics();
+  if (forceMock) {
+    return mockGetMetrics();
+  }
+
+  const [listingsRes, verificationsRes, disputesRes, reportsRes, keywordsRes, logsRes] =
+    await Promise.allSettled([
+      getListings(),
+      getStudentVerifications(),
+      getDisputes(),
+      getReports(),
+      getForbiddenKeywords(),
+      getAuditLogs(),
+    ]);
+
+  const listings = listingsRes.status === 'fulfilled' ? listingsRes.value : [];
+  const verifications = verificationsRes.status === 'fulfilled' ? verificationsRes.value : [];
+  const disputes = disputesRes.status === 'fulfilled' ? disputesRes.value : [];
+  const reports = reportsRes.status === 'fulfilled' ? reportsRes.value : [];
+  const keywords = keywordsRes.status === 'fulfilled' ? keywordsRes.value : [];
+  const logs = logsRes.status === 'fulfilled' ? logsRes.value : [];
+
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+
+  return {
+    pendingListings: listings.filter((l) => l.status === 'PENDING_REVIEW').length,
+    pendingVerifications: verifications.filter((v) => v.status === 'PENDING').length,
+    activeDisputes: disputes.filter((d) => d.status === 'DISPUTED').length,
+    pendingReports: reports.filter((r) => r.status === 'PENDING' || r.status === 'INVESTIGATING').length,
+    totalKeywords: keywords.length,
+    actionsToday: logs.filter((log) => (log.createdAt || '').startsWith(todayPrefix)).length,
+  };
 }
 
 /**

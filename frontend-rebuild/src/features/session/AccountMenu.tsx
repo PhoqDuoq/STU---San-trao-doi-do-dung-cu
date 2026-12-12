@@ -4,6 +4,7 @@ import { ChevronDown, Heart, LogOut, MessageCircle, Newspaper, Settings, ShieldA
 import { useSession } from './Session';
 import { clearSession, protectedApi, sessionGeneration } from './client';
 import { useUnreadChatSenders } from '@/features/chat/api';
+import { useUnseenRejectedListingsCount } from '@/features/listings/ownerApi';
 
 const isStaffRole = (roles: string[] | undefined) => (roles ?? []).some((role) => role === 'ADMIN' || role === 'MODERATOR' || role === 'ROLE_ADMIN' || role === 'ROLE_MODERATOR');
 const isAdminRole = (roles: string[] | undefined) => (roles ?? []).some((role) => role === 'ADMIN' || role === 'ROLE_ADMIN');
@@ -21,6 +22,7 @@ export function AccountMenu() {
   const canManage = isStaffRole(session.user?.roles);
   const isAdmin = isAdminRole(session.user?.roles);
   const unreadChatSenders = useUnreadChatSenders();
+  const unseenRejectedListings = useUnseenRejectedListingsCount();
 
   const handleLogout = async () => {
     setOpen(false);
@@ -81,7 +83,12 @@ export function AccountMenu() {
             </Link>
             <Link to="/my-listings">
               <Newspaper size={17} aria-hidden="true" />
-              Quản lý tin đăng
+              <span>Quản lý tin đăng</span>
+              {unseenRejectedListings > 0 && (
+                <span className="menu-unread-badge" aria-label={`${unseenRejectedListings} tin đăng bị từ chối hoặc gỡ`}>
+                  {unseenRejectedListings > 99 ? '99+' : unseenRejectedListings}
+                </span>
+              )}
             </Link>
             <Link to="/chat">
               <MessageCircle size={17} aria-hidden="true" />
