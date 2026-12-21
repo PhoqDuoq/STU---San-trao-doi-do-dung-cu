@@ -384,7 +384,7 @@ export function RegisterPage() {
                   />
                 </div>
                 <p id="email-hint" className="field-hint">
-                  Email đăng nhập
+                  Email đăng nhập (@student.stu.edu.vn)
                 </p>
                 {message('email')}
               </div>

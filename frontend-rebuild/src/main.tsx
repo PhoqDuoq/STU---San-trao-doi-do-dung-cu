@@ -13,4 +13,5 @@ import './styles.css';
 import './refinements.css';
 import './features/listings/r2.css';
 import './reference-layout.css';
+import './demo-skin.css';
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

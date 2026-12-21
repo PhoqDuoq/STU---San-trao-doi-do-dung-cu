@@ -1,125 +1,222 @@
 import { ChatButton } from '@/features/chat/Chat';
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Eye, Flag, ImageOff, ShieldCheck, UserRound, X } from 'lucide-react';
+import { sendMessage, startConversation } from '@/features/chat/api';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Clock, Flag, ImageOff, Info, MessageCircle, Pencil, Send, ShieldCheck, Star, X } from 'lucide-react';
 import { ReportModal } from './ReportModal';
+import * as Tabs from '@radix-ui/react-tabs';
+import { activityState, timeAgo, useSellerActivity } from './useSellerActivity';
+export { activityState, timeAgo };
 import { useSession } from '@/features/session/Session';
-import { getData, displayDate, conditionLabels, isDisplayableImageUrl, money, type Listing, type Page } from '@/shared/api';
+import { useTranslation } from 'react-i18next';
+import { translateCategoryName } from '@/shared/i18n';
+import { getData, displayDate, conditionLabels, errorText, isDisplayableImageUrl, money, type Listing, type Page } from '@/shared/api';
 import { useResource } from '@/shared/useResource';
 import { Button } from '@/shared/ui';
 import { FavoriteButton } from '@/features/favorites/Favorites';
 import { ProductCard } from '@/features/marketplace/components';
-export interface PublicSeller { id: number; fullName: string; avatarUrl?: string | null; faculty?: string | null; department?: string | null; verificationStatus: string; studentVerified?: boolean; isStudentVerified?: boolean; createdAt: string }
+export interface PublicSeller { id: number; fullName: string; avatarUrl?: string | null; faculty?: string | null; department?: string | null; verificationStatus: string; studentVerified?: boolean; isStudentVerified?: boolean; createdAt: string; lastActiveAt?: string | null }
 export const isVerified = (seller: PublicSeller) => seller.verificationStatus === 'VERIFIED';
 export function validId(value: string | undefined): boolean { return !!value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)); }
 export function PageFeedback({ title, message, retry }: { title: string; message: string; retry?: () => void }) {
-  return <div className="r2-feedback" role="alert"><h1>{title}</h1><p>{message}</p>{retry && <Button onClick={retry}>Thử lại</Button>}<Link to="/listings" className="button">Quay lại khám phá</Link></div>;
+  const { t } = useTranslation();
+  return <div className="r2-feedback" role="alert"><h1>{title}</h1><p>{message}</p>{retry && <Button onClick={retry}>{t('common.retry')}</Button>}<Link to="/listings" className="button">{t('common.backToExplore')}</Link></div>;
 }
-export function SellerIdentity({ seller, full = false }: { seller: PublicSeller; full?: boolean }) {
-  return <div className={`seller-identity ${full ? 'seller-full' : ''}`}><div className="seller-avatar" aria-hidden="true"><UserRound size={full ? 42 : 28}/></div><div><h2>{seller.fullName || 'Người bán STU'}</h2><p className={isVerified(seller) ? 'verified-seller' : 'unverified-seller'}>{isVerified(seller) && <ShieldCheck size={16} aria-hidden="true"/>}{isVerified(seller) ? 'Đã xác minh sinh viên' : 'Chưa xác minh sinh viên'}</p><p>Tham gia {displayDate(seller.createdAt)}</p></div></div>;
+export interface PriceCheck { available: boolean; newPrice: number; newLow: number; newHigh: number; sampleSize: number; fairLow: number; fairHigh: number; verdict: 'GOOD' | 'FAIR' | 'HIGH'; sources: { title: string; source: string; price: number }[] }
+/** Vị trí (0–100%) của giá tin và khoảng hợp lý trên thanh giá, như demo. */
+export function priceBar(price: number, low: number, high: number) {
+  // Khoảng hợp lý luôn chiếm 30–70% thanh để 2 nhãn không dính nhau; giá lệch xa thì chấm dừng sát mép.
+  const pin = 30 + ((price - low) / Math.max(high - low, 1)) * 40;
+  return { pin: Math.min(96, Math.max(4, pin)), from: 30, to: 70 };
 }
-function SellerSummary({ id }: { id: number }) {
-  const resource = useResource(useCallback(signal => getData<PublicSeller>(`/api/v1/users/${id}/public`, signal), [id]));
-  return <section className="seller-summary" aria-label="Người bán">{resource.loading ? <p role="status">Đang tải người bán…</p> : resource.error ? <div role="alert"><h2>Chưa tải được người bán</h2><p>{resource.error}</p><Button onClick={resource.retry}>Tải lại người bán</Button></div> : resource.data ? <><SellerIdentity seller={resource.data}/><Link className="seller-profile-link" to={`/sellers/${resource.data.id}`}>Xem hồ sơ công khai<ChevronRight size={16} aria-hidden="true"/></Link></> : <p>Thông tin người bán chưa sẵn sàng.</p>}</section>;
+const shortMoney = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr` : `${Math.round(n / 1e3)}k`;
+function PriceBox({ listing }: { listing: Listing }) {
+  const { t } = useTranslation();
+  const resource = useResource(useCallback(signal => getData<PriceCheck>(`/api/v1/listings/${listing.id}/price-check`, signal), [listing.id]));
+  const d = resource.data;
+  if (!d?.available) return null; // đang tải, lỗi hoặc không đủ dữ liệu: ẩn hẳn
+  const bar = priceBar(listing.price, d.fairLow, d.fairHigh); const tone = { GOOD: 'good', FAIR: 'ok', HIGH: 'high' }[d.verdict];
+  return <div className="market anim">
+    <div className="mk-head"><span>{t('listing.fairPriceTitle')}</span><span className="mk-tip"><button type="button" className="icon-btn sm-btn" aria-label={t('listing.fairPriceHow')} aria-describedby="mk-tip"><Info size={16} aria-hidden="true"/></button><span className="mk-tip-box" id="mk-tip" role="tooltip"><strong>{t('listing.fairPriceTitle')}</strong>{t('listing.fairPriceNote')}</span></span><span className={`mk-badge ${tone}`}>{t(`listing.verdict${d.verdict}`)}</span></div>
+    <div className="mk-bar" role="img" aria-label={t('listing.fairPriceAria', { price: money(listing.price), low: money(d.fairLow), high: money(d.fairHigh) })}><span className="mk-range" style={{ left: `${bar.from}%`, width: `${bar.to - bar.from}%` }}/><span className="mk-pin" style={{ left: `${bar.pin}%` }}><span>{shortMoney(listing.price)}</span></span></div>
+    <div className="mk-labels"><span style={{ left: `${bar.from}%` }}>{shortMoney(d.fairLow)}</span><span style={{ left: `${bar.to}%` }}>{shortMoney(d.fairHigh)}</span></div>
+  </div>;
+}
+function Gallery({ listing }: { listing: Listing }) {
+  const { t } = useTranslation();
+  const images = (listing.images || []).filter(img => isDisplayableImageUrl(img.storageKey)); const n = images.length;
+  const [index, setIndex] = useState(0); const [zoom, setZoom] = useState(false);
+  const go = (step: number) => setIndex(i => (i + step + n) % n);
+  const keys = (e: { key: string; preventDefault: () => void }) => { if (n > 1 && e.key === 'ArrowLeft') { e.preventDefault(); go(-1); } if (n > 1 && e.key === 'ArrowRight') { e.preventDefault(); go(1); } };
+  useEffect(() => { if (!zoom) return; const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(false); else keys(e); }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); });
+  if (!n) return <div className="gallery"><div className="gallery-main gallery-empty"><ImageOff size={56} strokeWidth={1.2} aria-hidden="true"/><p>{listing.images?.length ? t('listing.imageNotConnected') : t('listing.noProductImage')}</p></div></div>;
+  const image = images[Math.min(index, n - 1)];
+  return <section className="gallery" aria-label={t('listing.productImages')} onKeyDown={keys}>
+    <div className="gallery-main">
+      <button type="button" className="gallery-zoom" onClick={() => setZoom(true)} aria-label={t('listing.clickToZoom')}><img src={image.storageKey} alt={listing.title}/></button>
+      {n > 1 && <><button type="button" className="g-nav prev" aria-label={t('listing.prevImage')} onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden="true"/></button><button type="button" className="g-nav next" aria-label={t('listing.nextImage')} onClick={() => go(1)}><ChevronRight size={20} aria-hidden="true"/></button><span className="g-count">{index + 1}/{n}</span></>}
+    </div>
+    {n > 1 && <div className="thumbs" aria-label={t('listing.thumbnailList')}>{images.map((img, i) => <button key={img.id ?? i} type="button" aria-current={i === index} aria-label={t('listing.viewImage', { index: i + 1 })} onClick={() => setIndex(i)}><img src={img.storageKey} alt=""/></button>)}</div>}
+    {zoom && <div className="image-lightbox-overlay" role="dialog" aria-modal="true" aria-label={listing.title} onClick={() => setZoom(false)}><div className="image-lightbox-content" onClick={e => e.stopPropagation()}><button type="button" className="icon-button lightbox-close" autoFocus onClick={() => setZoom(false)} aria-label={t('listing.closeImage')}><X size={20} aria-hidden="true"/></button><img src={image.storageKey} alt={listing.title}/></div></div>}
+  </section>;
+}
+function SellerBox({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const seller = useResource(useCallback(signal => getData<PublicSeller>(`/api/v1/users/${id}/public`, signal), [id]));
+  const sold = useResource(useCallback(signal => getData<Page<Listing>>('/api/v1/listings', signal, { sellerId: id, status: 'SOLD', page: 0, size: 1 }), [id]));
+  const rating = useResource(useCallback(signal => getData<{ averageRating: number | null; totalReviews: number }>(`/api/v1/reviews/user/${id}/summary`, signal), [id]));
+  const stats = useResource(useCallback(signal => getData<{ total: number; responded: number; responseRate: number | null }>(`/api/v1/conversations/user/${id}/response-stats`, signal), [id]));
+  const { activity, text: activityText } = useSellerActivity(id, seller.data?.lastActiveAt);
+  if (seller.loading) return <div className="seller" role="status">{t('listing.loadingSeller')}</div>;
+  if (seller.error || !seller.data) return <div className="seller" role="alert"><p>{t('listing.sellerLoadError')}</p><Button onClick={seller.retry}>{t('listing.reloadSeller')}</Button></div>;
+  const s = seller.data; const name = s.fullName || t('listing.stuSeller');
+  const rate = stats.data?.responseRate;
+  const status = [activityText, rate != null ? t('listing.responseRate', { rate }) : null].filter(Boolean).join(' · ');
+  return <div className="seller">
+    <span className="avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+    <div className="s-name"><strong>{name}</strong>{status && <small>{activity && <span className={`online ${activity === 'online' ? 'on' : ''}`} aria-hidden="true"/>}{status}</small>}</div>
+    <div className="s-stat"><strong>{sold.data ? sold.data.totalElements : '–'}</strong><small>{t('listing.soldCount')}</small></div>
+    <div className="s-stat">{rating.data?.totalReviews ? <><strong><Star size={14} className="star" aria-hidden="true"/>{(rating.data.averageRating ?? 0).toFixed(1)}</strong><small>{t('listing.reviewCount', { count: rating.data.totalReviews })}</small></> : <small>{t('listing.noReviews')}</small>}</div>
+    <Link className="button sm" to={`/sellers/${s.id}`}>{t('listing.viewSellerPage')}</Link>
+  </div>;
+}
+function AskSeller({ listing }: { listing: Listing }) {
+  const { t } = useTranslation();
+  const session = useSession(); const navigate = useNavigate(); const id = useId();
+  const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const input = useRef<HTMLInputElement>(null);
+  const quick = ['listing.quickAsk1', 'listing.quickAsk2', 'listing.quickAsk3', 'listing.quickAsk4'];
+  return <><form className="ask" onSubmit={async e => {
+    e.preventDefault(); if (!text.trim() || busy) return;
+    if (session.status !== 'authenticated') { navigate(`/login?redirect=${encodeURIComponent(`/listings/${listing.id}`)}`); return; }
+    setBusy(true); setError('');
+    try { const conversation = await startConversation(listing.id, listing.sellerId); await sendMessage(conversation.id, text); navigate(`/chat/${conversation.id}`); }
+    catch (cause) { setError(errorText(cause)); setBusy(false); }
+  }}>
+    <label className="sr-only" htmlFor={id}>{t('listing.askSeller')}</label>
+    <input id={id} ref={input} value={text} maxLength={300} placeholder={t('listing.askSellerPlaceholder')} onChange={e => setText(e.target.value)} disabled={listing.status !== 'PUBLISHED'}/>
+    <button className="button primary sm" disabled={busy || !text.trim() || listing.status !== 'PUBLISHED'}><Send size={16} aria-hidden="true"/>{t('listing.send')}</button>
+  </form>{error && <p role="alert" className="field-error">{error}</p>}
+  <div className="quick-asks">{quick.map(key => <button key={key} type="button" className="pill" onClick={() => { setText(t(key)); input.current?.focus(); }}>{t(key)}</button>)}</div></>;
+}
+function SimilarListings({ listing }: { listing: Listing }) {
+  const { t } = useTranslation();
+  const categoryId = listing.category?.id;
+  const resource = useResource(useCallback(signal => getData<Page<Listing>>('/api/v1/listings', signal, { status: 'PUBLISHED', page: 0, size: 6, ...(categoryId ? { categoryId } : {}) }), [categoryId]));
+  const items = (resource.data?.content || []).filter(item => item.id !== listing.id).slice(0, 5);
+  if (!items.length) return null;
+  return <section className="card detail-card"><h2>{t('listing.similar')}</h2><div className="product-grid similar-grid">{items.map(item => <ProductCard key={item.id} listing={item}/>)}</div></section>;
 }
 export function ListingDetailPage() {
+  const { t } = useTranslation();
   const { id } = useParams();
-  if (!validId(id)) return <section className="container r2-page"><PageFeedback title="Không tìm thấy tin đăng" message="Đường dẫn tin đăng không hợp lệ."/></section>;
+  if (!validId(id)) return <section className="container r2-page"><PageFeedback title={t('listing.notFound')} message={t('listing.invalidUrl')}/></section>;
   return <ListingDetail key={id} id={Number(id)}/>;
 }
 function ListingDetail({ id }: { id: number }) {
+  const { t, i18n } = useTranslation();
   const session = useSession();
   const resource = useResource(useCallback(signal => getData<Listing>(`/api/v1/listings/${id}`, signal), [id]));
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [zoomActive, setZoomActive] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  useEffect(() => { document.title = resource.data ? `${resource.data.title} | STU Marketplace` : 'Chi tiết tin đăng | STU Marketplace'; }, [resource.data]);
-  if (resource.loading) return <div className="container r2-page r2-loading" role="status"><div className="detail-skeleton" aria-hidden="true"/><p>Đang tải tin đăng…</p></div>;
-  if (resource.error) return <section className="container r2-page"><PageFeedback title="Chưa xem được tin đăng" message={resource.error} retry={resource.retry}/></section>;
+  useEffect(() => { document.title = resource.data ? `${resource.data.title} | STU Marketplace` : t('listing.detailTitle'); }, [resource.data, t]);
+  if (resource.loading) return <div className="container r2-page r2-loading" role="status"><div className="detail-skeleton" aria-hidden="true"/><p>{t('listing.loading')}</p></div>;
+  if (resource.error) return <section className="container r2-page"><PageFeedback title={t('listing.cannotView')} message={resource.error} retry={resource.retry}/></section>;
   const listing = resource.data;
-  if (!listing) return <section className="container r2-page"><PageFeedback title="Không có thông tin tin đăng" message="Máy chủ chưa trả về nội dung. Hãy thử lại." retry={resource.retry}/></section>;
-
-  const displayableImages = (listing.images || []).filter(img => isDisplayableImageUrl(img.storageKey));
-  const activeImage = displayableImages[selectedImageIndex] || displayableImages[0];
-
-  return <div className="container r2-page"><nav className="breadcrumb" aria-label="Đường dẫn"><Link to="/">Trang chủ</Link><span>/</span><Link to="/listings">Khám phá</Link>{listing.category && <><span>/</span><Link to={`/listings?categoryId=${listing.category.id}`}>{listing.category.name}</Link></>}</nav><div className="detail-layout"><section className="detail-media" aria-label="Ảnh sản phẩm">
-    {displayableImages.length > 0 ? (
-      <div className="detail-gallery">
-        <div
-          className="detail-main-image"
-          role="button"
-          tabIndex={0}
-          onClick={() => setZoomActive(true)}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setZoomActive(true); } }}
-          title="Nhấn để xem ảnh kích thước lớn"
-        >
-          <img src={activeImage.storageKey} alt={listing.title} />
-          <span className="detail-zoom-badge">
-            <Eye size={14} aria-hidden="true" />
-            <span>Phóng to</span>
-          </span>
-        </div>
-
-        {displayableImages.length > 1 && (
-          <div className="detail-thumb-strip" aria-label="Danh sách hình ảnh">
-            {displayableImages.map((img, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`detail-thumb-button ${idx === selectedImageIndex ? 'active' : ''}`}
-                onClick={() => setSelectedImageIndex(idx)}
-                aria-label={`Xem ảnh ${idx + 1}`}
-              >
-                <img src={img.storageKey} alt={`Thu nhỏ ${idx + 1}`} />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {zoomActive && (
-          <div className="image-lightbox-overlay" onClick={() => setZoomActive(false)}>
-            <div className="image-lightbox-content" onClick={e => e.stopPropagation()}>
-              <button
-                type="button"
-                className="icon-button"
-                style={{ position: 'absolute', top: -38, right: 0, color: '#fff', background: 'rgba(0,0,0,0.5)', borderRadius: '50%', padding: 6 }}
-                onClick={() => setZoomActive(false)}
-                aria-label="Đóng xem ảnh"
-              >
-                <X size={20} />
-              </button>
-              <img src={activeImage.storageKey} alt={listing.title} />
-            </div>
-          </div>
-        )}
-      </div>
-    ) : (
-      <div className="detail-placeholder">
-        <ImageOff size={64} strokeWidth={1.2} aria-hidden="true"/>
-        <strong>Chưa hiển thị được ảnh sản phẩm</strong>
-        <p>{listing.images?.length ? 'Tin có thông tin ảnh, nhưng kho ảnh chưa được kết nối.' : 'Tin đăng chưa có ảnh sản phẩm.'}</p>
-      </div>
-    )}
-    <p className="photo-caption">Kiểm tra trực tiếp đồ dùng trước khi giao dịch.</p>
-  </section><section className="listing-summary"><div className="listing-topline"><span>Tin #{listing.id}</span><span className="listing-published">{listing.status === 'PUBLISHED' ? 'Đang hiển thị' : 'Không còn công khai'}</span></div><h1>{listing.title}</h1><p className="detail-price">{money(listing.price)}</p><div className="detail-condition"><span>{conditionLabels[listing.itemCondition] || 'Chưa rõ tình trạng'}</span>{listing.conditionPercent != null && <span>Tình trạng còn {listing.conditionPercent}%</span>}</div><p className="listing-date">Đăng {displayDate(listing.publishedAt || listing.createdAt)}</p><FavoriteButton id={listing.id} title={listing.title}/><SellerSummary id={listing.sellerId}/><ChatButton listing={listing}/>{session.user?.id !== listing.sellerId && <button type="button" className="button" onClick={() => setReportOpen(true)} style={{ marginTop: 8, color: '#be123c', borderColor: '#fecdd3' }}><Flag size={16} aria-hidden="true"/>Báo cáo tin đăng</button>}</section></div><ReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} targetType="LISTING" targetId={listing.id} targetLabel={listing.title}/><div className="detail-bottom"><section className="listing-description"><h2>Mô tả đồ dùng</h2><p>{listing.description || 'Người bán chưa cung cấp mô tả.'}</p><h2>Thông tin chi tiết</h2><dl><div><dt>Danh mục</dt><dd>{listing.category?.name || 'Chưa phân loại'}</dd></div><div><dt>Tình trạng</dt><dd>{conditionLabels[listing.itemCondition] || 'Chưa rõ'}</dd></div><div><dt>Mã tin</dt><dd>#{listing.id}</dd></div><div><dt>Ngày đăng</dt><dd>{displayDate(listing.publishedAt || listing.createdAt)}</dd></div></dl></section><section className="detail-safety"><ShieldCheck size={26} aria-hidden="true"/><h2>Chú ý an toàn cá nhân</h2><p>Chọn nơi công cộng, kiểm tra tình trạng và phụ kiện. Không chuyển tiền trước khi xem sản phẩm.</p><Link to="/safety">Đọc hướng dẫn an toàn</Link></section></div><Link className="back-to-catalog" to="/listings"><ArrowLeft size={18} aria-hidden="true"/>Khám phá đồ dùng</Link></div>;
+  if (!listing) return <section className="container r2-page"><PageFeedback title={t('listing.noData')} message={t('listing.noDataDesc')} retry={resource.retry}/></section>;
+  const conditionKey: Record<string, string> = { NEW: 'common.conditionNew', LIKE_NEW: 'common.conditionLikeNew', USED: 'common.conditionUsed' };
+  const condition = t(conditionKey[listing.itemCondition] || 'common.conditionUnknown');
+  const isOwner = session.user?.id === listing.sellerId; const posted = listing.publishedAt || listing.createdAt;
+  return <div className="container detail-page">
+    <nav className="crumbs" aria-label={t('common.breadcrumb')}><Link to="/">{t('common.home')}</Link>{listing.category && <><span aria-hidden="true">/</span><Link to={`/listings?categoryId=${listing.category.id}`}>{translateCategoryName(listing.category.name, t)}</Link></>}<span aria-hidden="true">/</span><span aria-current="page">{listing.title}</span></nav>
+    <div className="card detail-top">
+      <Gallery listing={listing}/>
+      <section className="d-info" aria-label={t('listing.summary')}>
+        <div className="d-title-row"><h1>{listing.title}</h1><FavoriteButton id={listing.id} title={listing.title}/></div>
+        <p className="muted">{condition}{listing.conditionPercent != null && ` · ${t('listing.conditionPercent', { percent: listing.conditionPercent })}`}</p>
+        <p className="d-price">{money(listing.price)}</p>
+        <PriceBox key={listing.id} listing={listing}/>
+        <p className="d-meta"><Clock size={18} aria-hidden="true"/><time dateTime={posted}>{t('listing.postedAgo', { time: timeAgo(posted, i18n.language || 'vi') })}</time></p>
+        {isOwner ? <div className="owner-actions"><Link className="button primary" to={`/listings/${listing.id}/edit`}><Pencil size={18} aria-hidden="true"/>{t('listing.editListing')}</Link><Link className="button" to="/my-listings">{t('nav.myListings')}</Link></div> : <ChatButton listing={listing}/>}
+        <p className="safety-line"><ShieldCheck size={16} aria-hidden="true"/>{t('listing.safetyLine')} <Link to="/safety">{t('marketplace.readSafetyGuide')}</Link></p>
+        <SellerBox id={listing.sellerId}/>
+        {!isOwner && <AskSeller listing={listing}/>}
+      </section>
+    </div>
+    <section className="card detail-card">
+      <h2>{t('listing.description')}</h2><p className="desc">{listing.description || t('listing.noDescription')}</p>
+      <h2 className="mt">{t('listing.details')}</h2>
+      <dl className="specs"><div><dt>{t('common.category')}</dt><dd>{translateCategoryName(listing.category?.name, t)}</dd></div><div><dt>{t('common.condition')}</dt><dd>{condition}{listing.conditionPercent != null && ` · ${listing.conditionPercent}%`}</dd></div><div><dt>{t('listing.postedDate')}</dt><dd>{displayDate(posted)}</dd></div></dl>
+      {!isOwner && <button type="button" className="link-btn danger" onClick={() => setReportOpen(true)}><Flag size={16} aria-hidden="true"/>{t('listing.reportListing')}</button>}
+    </section>
+    <SimilarListings listing={listing}/>
+    <ReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} targetType="LISTING" targetId={listing.id} targetLabel={listing.title}/>
+  </div>;
 }
 export function SellerProfilePage() {
   const { id } = useParams();
   if (!validId(id)) return <section className="container r2-page"><PageFeedback title="Không tìm thấy người bán" message="Đường dẫn hồ sơ không hợp lệ."/></section>;
   return <SellerProfile key={id} id={Number(id)}/>;
 }
+interface ReviewSummary { averageRating: number | null; totalReviews: number; ratingBreakdown?: Record<string, number> }
+interface Review { id: number; rating: number; comment: string | null; createdAt: string }
 function SellerProfile({ id }: { id: number }) {
-  const session = useSession();
-  const [reportOpen, setReportOpen] = useState(false);
-  const [listingTab, setListingTab] = useState<'ACTIVE' | 'SOLD'>('ACTIVE');
+  const { t, i18n } = useTranslation();
+  const session = useSession(); const navigate = useNavigate();
+  const [reportOpen, setReportOpen] = useState(false); const [chatBusy, setChatBusy] = useState(false); const [chatError, setChatError] = useState('');
   const resource = useResource(useCallback(signal => getData<PublicSeller>(`/api/v1/users/${id}/public`, signal), [id]));
   const activeListings = useResource(useCallback(signal => getData<Page<Listing>>('/api/v1/listings', signal, { sellerId: id, status: 'PUBLISHED', page: 0, size: 50 }), [id]));
   const soldListings = useResource(useCallback(signal => getData<Page<Listing>>('/api/v1/listings', signal, { sellerId: id, status: 'SOLD', page: 0, size: 50 }), [id]));
-  useEffect(() => { document.title = 'Hồ sơ người bán | STU Marketplace'; }, []);
-  const activeItems = activeListings.data?.content || [];
-  const soldItems = soldListings.data?.content || [];
-  const totalCount = (activeListings.data?.totalElements ?? activeItems.length) + (soldListings.data?.totalElements ?? soldItems.length);
-  const visibleItems = listingTab === 'ACTIVE' ? activeItems : soldItems;
-  const isTabLoading = listingTab === 'ACTIVE' ? activeListings.loading : soldListings.loading;
-  return <section className="container r2-page public-profile"><nav className="breadcrumb" aria-label="Đường dẫn"><Link to="/">Trang chủ</Link><span>/</span><span>Hồ sơ người bán</span></nav><h1>Hồ sơ công khai người bán</h1>{resource.loading ? <p role="status" className="r2-loading">Đang tải hồ sơ…</p> : resource.error ? <PageFeedback title="Chưa xem được hồ sơ" message={resource.error} retry={resource.retry}/> : resource.data ? <div className="profile-layout"><section className="profile-main"><SellerIdentity seller={resource.data} full/><dl><div><dt>Khoa</dt><dd>{resource.data.faculty || 'Chưa cung cấp'}</dd></div><div><dt>Bộ môn</dt><dd>{resource.data.department || 'Chưa cung cấp'}</dd></div></dl><p className="profile-privacy">Hồ sơ này chỉ hiển thị thông tin được phép công khai. Email, số điện thoại và mã sinh viên không được hiển thị.</p>{session.user?.id !== id && <button type="button" className="button" onClick={() => setReportOpen(true)} style={{ marginTop: 12, color: '#be123c', borderColor: '#fecdd3' }}><Flag size={16} aria-hidden="true"/>Báo cáo người dùng</button>}</section><div className="profile-guidance"><ShieldCheck size={26} aria-hidden="true"/><h2>Trao đổi có kiểm tra</h2><p>Xác minh sinh viên là thông tin tài khoản, không phải bảo đảm chất lượng đồ dùng. Hãy kiểm tra sản phẩm khi gặp mặt.</p><Link to="/safety">Hướng dẫn an toàn</Link></div></div> : <p>Thông tin chưa sẵn sàng.</p>}<div className="seller-listing-note" style={{ marginTop: 24 }}><h2>Tất cả tin đăng ({totalCount})</h2><div style={{ display: 'flex', gap: 10, margin: '12px 0 18px', flexWrap: 'wrap' }}><button type="button" onClick={() => setListingTab('ACTIVE')} className={`button ${listingTab === 'ACTIVE' ? 'primary' : ''}`} style={{ borderRadius: 999 }}>Tin đang hoạt động ({activeListings.data?.totalElements ?? activeItems.length})</button><button type="button" onClick={() => setListingTab('SOLD')} className={`button ${listingTab === 'SOLD' ? 'primary' : ''}`} style={{ borderRadius: 999 }}>Đã bán ({soldListings.data?.totalElements ?? soldItems.length})</button></div>{isTabLoading ? <p role="status">Đang tải danh sách tin đăng…</p> : visibleItems.length ? <div className="product-grid">{visibleItems.map(item => <ProductCard key={item.id} listing={item}/>)}</div> : <p style={{ color: '#64748b', margin: 0 }}>{listingTab === 'ACTIVE' ? 'Người bán hiện chưa có tin đăng nào đang hiển thị.' : 'Chưa có sản phẩm nào'}</p>}</div><ReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} targetType="USER" targetId={id} targetLabel={resource.data?.fullName || `Sinh viên #${id}`}/></section>;
+  const summary = useResource(useCallback(signal => getData<ReviewSummary>(`/api/v1/reviews/user/${id}/summary`, signal), [id]));
+  const reviews = useResource(useCallback(signal => getData<Page<Review>>(`/api/v1/reviews/user/${id}`, signal, { page: 0, size: 20 }), [id]));
+  const stats = useResource(useCallback(signal => getData<{ responseRate: number | null }>(`/api/v1/conversations/user/${id}/response-stats`, signal), [id]));
+  const { activity, text: activityText } = useSellerActivity(id, resource.data?.lastActiveAt);
+  useEffect(() => { document.title = t('listing.sellerProfileTitle'); }, [t]);
+  if (resource.loading) return <section className="container seller-page"><p role="status" className="r2-loading">{t('listing.loadingProfile')}</p></section>;
+  if (resource.error || !resource.data) return <section className="container seller-page"><PageFeedback title={t('listing.profileError')} message={resource.error || t('common.noData')} retry={resource.retry}/></section>;
+  const seller = resource.data; const name = seller.fullName || t('listing.stuSeller'); const isSelf = session.user?.id === id;
+  const activeItems = activeListings.data?.content || []; const soldItems = soldListings.data?.content || [];
+  const joined = new Date(seller.createdAt); const joinedText = Number.isNaN(joined.getTime()) ? null : t('listing.joinedMonth', { date: `${String(joined.getMonth() + 1).padStart(2, '0')}/${joined.getFullYear()}` });
+  const meta = [activityText, joinedText, isVerified(seller) ? t('listing.verifiedStuStudent') : null].filter(Boolean).join(' · ');
+  const total = summary.data?.totalReviews ?? 0; const rate = stats.data?.responseRate;
+  const openChat = async () => {
+    if (session.status !== 'authenticated') { navigate(`/login?redirect=${encodeURIComponent(`/sellers/${id}`)}`); return; }
+    setChatBusy(true); setChatError('');
+    try { const conversation = await startConversation(activeItems[0].id, id); navigate(`/chat/${conversation.id}`); }
+    catch (cause) { setChatError(errorText(cause)); setChatBusy(false); }
+  };
+  const grid = (items: Listing[], loading: boolean, empty: string, sold = false) => loading ? <p role="status">{t('listing.loadingListings')}</p> : items.length
+    ? <div className={`product-grid seller-grid ${sold ? 'sold-grid' : ''}`} style={sold ? { ['--sold-label' as string]: JSON.stringify(t('listing.sold')) } : undefined}>{items.map(item => <ProductCard key={item.id} listing={item}/>)}</div>
+    : <p className="tab-empty">{empty}</p>;
+  return <section className="container seller-page">
+    <div className="card seller-card">
+      {seller.avatarUrl ? <img className="avatar xl-av" src={seller.avatarUrl} alt={name}/> : <span className="avatar xl-av" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>}
+      <div className="sp-info">
+        <h1>{name}</h1>
+        {meta && <p className="muted">{activity && <span className={`online ${activity === 'online' ? 'on' : ''}`} aria-hidden="true"/>}{meta}</p>}
+        <div className="sp-stats">
+          <div>{total ? <strong><Star size={16} className="star" aria-hidden="true"/>{(summary.data?.averageRating ?? 0).toFixed(1)}</strong> : <strong>–</strong>}<small>{total ? t('listing.reviewCount', { count: total }) : t('listing.noReviews')}</small></div>
+          <div><strong>{soldListings.data ? soldListings.data.totalElements : '–'}</strong><small>{t('listing.soldCount')}</small></div>
+          <div><strong>{rate != null ? `${rate}%` : '–'}</strong><small>{t('listing.chatResponse')}</small></div>
+        </div>
+        {!isSelf && <button type="button" className="link-btn" onClick={() => setReportOpen(true)}><Flag size={14} aria-hidden="true"/>{t('listing.reportUser')}</button>}
+      </div>
+      <div className="sp-actions">
+        {isSelf ? <Link className="button primary" to="/account/profile"><Pencil size={18} aria-hidden="true"/>{t('nav.editProfile')}</Link>
+          : activeItems.length > 0 && <Button className="primary" disabled={chatBusy} onClick={openChat}><MessageCircle size={18} aria-hidden="true"/>{t('listing.chat')}</Button>}
+        {chatError && <p role="alert" className="field-error">{chatError}</p>}
+      </div>
+    </div>
+    <Tabs.Root className="card" defaultValue="active">
+      <Tabs.List className="tabs" aria-label={t('listing.sellerProfileTitle')}>
+        <Tabs.Trigger value="active">{t('listing.activeListings')} ({activeListings.data?.totalElements ?? 0})</Tabs.Trigger>
+        <Tabs.Trigger value="sold">{t('listing.sold')} ({soldListings.data?.totalElements ?? 0})</Tabs.Trigger>
+        <Tabs.Trigger value="reviews">{t('listing.reviewsTab')} ({total})</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="active">{grid(activeItems, activeListings.loading, t('listing.noActiveListings'))}</Tabs.Content>
+      <Tabs.Content value="sold">{grid(soldItems, soldListings.loading, t('listing.noSoldListings'), true)}</Tabs.Content>
+      <Tabs.Content value="reviews">{total > 0 && <div className="rating-summary"><div className="rs-score"><strong>{(summary.data?.averageRating ?? 0).toFixed(1)}</strong><span className="stars" aria-hidden="true">{'★'.repeat(Math.round(summary.data?.averageRating ?? 0))}</span><small>{t('listing.reviewCount', { count: total })}</small></div><ul className="rs-bars">{[5, 4, 3, 2, 1].map(star => { const n = Number(summary.data?.ratingBreakdown?.[star] ?? 0); return <li key={star}><span>{star}★</span><span className="rs-track" role="img" aria-label={t('listing.starCount', { star, count: n })}><span style={{ width: `${(n / total) * 100}%` }}/></span><span>{n}</span></li>; })}</ul></div>}
+        {reviews.loading ? <p role="status">{t('listing.loadingReviews')}</p> : reviews.data?.content.length ? <ul className="reviews">{reviews.data.content.map(r => <li key={r.id}><div><span className="stars" role="img" aria-label={t('listing.ratingStars', { rating: r.rating })}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span> <time className="muted" dateTime={r.createdAt}>{timeAgo(r.createdAt, i18n.language || 'vi')}</time>{r.comment && <p>{r.comment}</p>}</div></li>)}</ul> : <p className="tab-empty">{t('listing.noReviewsYet')}</p>}
+      </Tabs.Content>
+    </Tabs.Root>
+    <ReportModal isOpen={reportOpen} onClose={() => setReportOpen(false)} targetType="USER" targetId={id} targetLabel={name}/>
+  </section>;
 }

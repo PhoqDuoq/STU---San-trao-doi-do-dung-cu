@@ -32,6 +32,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/listings").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/listings/{id:[0-9]+}").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/listings/{id:[0-9]+}/price-check").permitAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/listings/{id:[0-9]+}/boost").hasAnyRole("INTERNAL_SERVICE", "ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/listings/{id:[0-9]+}/sold-sync").hasAnyRole("INTERNAL_SERVICE", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/listings/pending").hasAnyRole("ADMIN", "MODERATOR")

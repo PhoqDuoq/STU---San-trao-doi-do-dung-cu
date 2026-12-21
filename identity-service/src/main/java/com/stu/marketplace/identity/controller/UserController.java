@@ -26,6 +26,12 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
+    @PostMapping("/me/heartbeat")
+    public ResponseEntity<Void> heartbeat(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        userService.heartbeat(userPrincipal.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/me")
     public ResponseEntity<ApiResponse<UserProfileResponse>> updateCurrentUser(
             @AuthenticationPrincipal UserPrincipal userPrincipal,

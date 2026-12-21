@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Heart, LogOut, MessageCircle, Newspaper, Settings, ShieldAlert, ShieldCheck, UserRound } from 'lucide-react';
 import { useSession } from './Session';
+import { useTranslation } from 'react-i18next';
 import { clearSession, protectedApi, sessionGeneration } from './client';
 import { useUnreadChatSenders } from '@/features/chat/api';
 import { useUnseenRejectedListingsCount } from '@/features/listings/ownerApi';
@@ -10,6 +11,7 @@ const isStaffRole = (roles: string[] | undefined) => (roles ?? []).some((role) =
 const isAdminRole = (roles: string[] | undefined) => (roles ?? []).some((role) => role === 'ADMIN' || role === 'ROLE_ADMIN');
 
 export function AccountMenu() {
+  const { t } = useTranslation();
   const session = useSession(); const [open, setOpen] = useState(false); const wrapper = useRef<HTMLDivElement>(null); const trigger = useRef<HTMLButtonElement>(null); const id = useId(); const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname, location.search]);
   useEffect(() => {
@@ -48,7 +50,7 @@ export function AccountMenu() {
       <button
         className="utility-button account-trigger"
         ref={trigger}
-        aria-label="Tài khoản"
+        aria-label={t('nav.account')}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
@@ -57,21 +59,21 @@ export function AccountMenu() {
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {open && (
-        <nav id={id} className="account-popover" aria-label="Tiện ích tài khoản">
+        <nav id={id} className="account-popover" aria-label={t('nav.accountMenu')}>
           <div className="account-menu-intro">
             <span className="chat-avatar">
               <UserRound aria-hidden="true" />
             </span>
-            <strong>{session.user?.fullName || 'Mua lại tốt, trao tiếp vui.'}</strong>
+            <strong>{session.user?.fullName || t('nav.accountIntro')}</strong>
             {session.status === 'authenticated' ? (
-              <Link to="/account">Xem tài khoản</Link>
+              <Link to="/account">{t('nav.viewAccount')}</Link>
             ) : (
               <div>
                 <Link className="button" to="/register">
-                  Tạo tài khoản
+                  {t('nav.signUp')}
                 </Link>
                 <Link className="button primary" to="/login">
-                  Đăng nhập
+                  {t('nav.signIn')}
                 </Link>
               </div>
             )}
@@ -79,22 +81,22 @@ export function AccountMenu() {
           <div className="account-menu-links">
             <Link to="/favorites">
               <Heart size={17} aria-hidden="true" />
-              Tin đã lưu
+              {t('nav.savedItems')}
             </Link>
             <Link to="/my-listings">
               <Newspaper size={17} aria-hidden="true" />
-              <span>Quản lý tin đăng</span>
+              <span>{t('nav.manageListings')}</span>
               {unseenRejectedListings > 0 && (
-                <span className="menu-unread-badge" aria-label={`${unseenRejectedListings} tin đăng bị từ chối hoặc gỡ`}>
+                <span className="menu-unread-badge" aria-label={t('nav.rejectedBadge', { count: unseenRejectedListings })}>
                   {unseenRejectedListings > 99 ? '99+' : unseenRejectedListings}
                 </span>
               )}
             </Link>
             <Link to="/chat">
               <MessageCircle size={17} aria-hidden="true" />
-              <span>Trò chuyện</span>
+              <span>{t('nav.messages')}</span>
               {unreadChatSenders > 0 && (
-                <span className="menu-unread-badge" aria-label={`${unreadChatSenders} người nhắn tin chưa đọc`}>
+                <span className="menu-unread-badge" aria-label={t('nav.unreadSendersBadge', { count: unreadChatSenders })}>
                   {unreadChatSenders > 99 ? '99+' : unreadChatSenders}
                 </span>
               )}
@@ -102,28 +104,28 @@ export function AccountMenu() {
             {canManage && (
               <Link to="/moderator">
                 <ShieldAlert size={17} aria-hidden="true" />
-                Bàn làm việc Kiểm duyệt
+                {t('nav.moderatorWorkspace')}
               </Link>
             )}
             {isAdmin && (
               <Link to="/admin">
                 <ShieldCheck size={17} aria-hidden="true" />
-                Trang quản lý admin
+                {t('nav.adminDashboard')}
               </Link>
             )}
           </div>
           <div className="account-menu-links">
             <Link to="/account/profile">
               <Settings size={17} aria-hidden="true" />
-              Chỉnh sửa hồ sơ
+              {t('nav.editProfile')}
             </Link>
             <Link to="/safety">
               <ShieldCheck size={17} aria-hidden="true" />
-              Mua bán an toàn
+              {t('nav.safeTrading')}
             </Link>
             <Link to="/account">
               <UserRound size={17} aria-hidden="true" />
-              Tài khoản của tôi
+              {t('nav.myAccount')}
             </Link>
             {session.status === 'authenticated' && (
               <button
@@ -132,7 +134,7 @@ export function AccountMenu() {
                 className="logout-menu-item"
               >
                 <LogOut size={17} aria-hidden="true" />
-                Đăng xuất
+                {t('nav.signOut')}
               </button>
             )}
           </div>

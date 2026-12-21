@@ -137,6 +137,7 @@ public class AuthService {
             String rawRefreshToken = tokenProvider.generateRawRefreshToken();
 
             refreshTokenRepository.revokeAllUserTokens(user.getId());
+            userRepository.touchLastActive(user.getId(), LocalDateTime.now());
 
             RefreshToken refreshToken = RefreshToken.builder()
                     .user(user)
@@ -178,6 +179,8 @@ public class AuthService {
         if (user.getAccountStatus() != AccountStatus.ACTIVE) {
             throw new AppException(ErrorCode.ACCOUNT_SUSPENDED);
         }
+
+        userRepository.touchLastActive(user.getId(), LocalDateTime.now());
 
         // Token rotation: revoke current token
         storedToken.setRevokedAt(LocalDateTime.now());

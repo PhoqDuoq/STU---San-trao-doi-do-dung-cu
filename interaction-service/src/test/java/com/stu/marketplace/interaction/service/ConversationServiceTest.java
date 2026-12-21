@@ -155,4 +155,29 @@ class ConversationServiceTest {
 
         assertThat(response.getUnreadCount()).isEqualTo(3L);
     }
+
+    @Test
+    void responseStats_noConversations_rateIsNull() {
+        when(conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(eq(7L), any())).thenReturn(0L);
+        when(conversationRepository.countRespondedBySeller(eq(7L), any())).thenReturn(0L);
+        var stats = conversationService.getResponseStats(7L);
+        assertThat(stats.total()).isZero();
+        assertThat(stats.responseRate()).isNull();
+    }
+
+    @Test
+    void responseStats_underThreeConversations_rateIsNull() {
+        when(conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(eq(7L), any())).thenReturn(2L);
+        when(conversationRepository.countRespondedBySeller(eq(7L), any())).thenReturn(2L);
+        var stats = conversationService.getResponseStats(7L);
+        assertThat(stats.responded()).isEqualTo(2L);
+        assertThat(stats.responseRate()).isNull();
+    }
+
+    @Test
+    void responseStats_unansweredConversationsLowerTheRate() {
+        when(conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(eq(7L), any())).thenReturn(3L);
+        when(conversationRepository.countRespondedBySeller(eq(7L), any())).thenReturn(2L);
+        assertThat(conversationService.getResponseStats(7L).responseRate()).isEqualTo(67);
+    }
 }
