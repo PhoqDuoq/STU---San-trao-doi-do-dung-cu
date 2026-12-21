@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ChevronRight, History, KeyRound, Lock, LogOut, Monitor, ShieldCheck, Smartphone, UserCheck, UserRound } from 'lucide-react';
 import { clearSession, isCurrentSession, protectedApi, sessionGeneration } from './client';
 import { useSession } from './Session';
+import { useTranslation } from 'react-i18next';
 import { type Envelope, errorText, publicApi } from '@/shared/api';
 import { useResource } from '@/shared/useResource';
 import { Button } from '@/shared/ui';
@@ -58,6 +59,7 @@ export function ProfilePage() {
 }
 
 function ProfileLayout({ currentTab, onSelectTab }: { currentTab: 'profile' | 'settings' | 'history'; onSelectTab: (tab: 'profile' | 'settings' | 'history') => void }) {
+  const { t } = useTranslation();
   const resource = useResource(useCallback(async signal => {
     const { data } = await protectedApi.get<Envelope<Profile>>('/api/v1/users/me', { signal });
     if (!data.success) throw new Error(data.message);
@@ -66,25 +68,25 @@ function ProfileLayout({ currentTab, onSelectTab }: { currentTab: 'profile' | 's
 
   return (
     <div className="container profile-settings">
-      <nav className="breadcrumb" aria-label="Đường dẫn">
-        <Link to="/">Trang chủ</Link>
+      <nav className="breadcrumb" aria-label={t('common.breadcrumb')}>
+        <Link to="/">{t('common.home')}</Link>
         <span>/</span>
-        <Link to="/account">Trang cá nhân của {resource.data?.fullName || 'bạn'}</Link>
+        <Link to="/account">{t('auth.profileOf')} {resource.data?.fullName || t('auth.you')}</Link>
         <span>/</span>
-        <span>{currentTab === 'profile' ? 'Cá nhân, chuyên trang' : currentTab === 'settings' ? 'Cài đặt tài khoản' : 'Quản lý lịch sử đăng nhập'}</span>
+        <span>{currentTab === 'profile' ? t('auth.personalProfile') : currentTab === 'settings' ? t('auth.accountSettings') : t('auth.loginHistory')}</span>
       </nav>
 
       <div className="profile-settings-layout">
         {/* Sidebar chuẩn 3 chức năng thực tế như Chợ Tốt */}
-        <nav aria-label="Thiết lập tài khoản" className="profile-sidebar-nav">
-          <h2>Thiết lập hồ sơ</h2>
+        <nav aria-label={t('auth.accountSettings')} className="profile-sidebar-nav">
+          <h2>{t('auth.profileSettings')}</h2>
           <button
             type="button"
             className={`tab-nav-btn ${currentTab === 'profile' ? 'selected' : ''}`}
             onClick={() => onSelectTab('profile')}
           >
             <UserRound size={18} aria-hidden="true" />
-            <span>Cá nhân, chuyên trang</span>
+            <span>{t('auth.personalProfile')}</span>
           </button>
           <button
             type="button"
@@ -92,7 +94,7 @@ function ProfileLayout({ currentTab, onSelectTab }: { currentTab: 'profile' | 's
             onClick={() => onSelectTab('settings')}
           >
             <Lock size={18} aria-hidden="true" />
-            <span>Cài đặt tài khoản</span>
+            <span>{t('auth.accountSettings')}</span>
           </button>
           <button
             type="button"
@@ -100,7 +102,7 @@ function ProfileLayout({ currentTab, onSelectTab }: { currentTab: 'profile' | 's
             onClick={() => onSelectTab('history')}
           >
             <History size={18} aria-hidden="true" />
-            <span>Quản lý lịch sử đăng nhập</span>
+            <span>{t('auth.loginHistory')}</span>
           </button>
         </nav>
 
@@ -686,6 +688,7 @@ function ProfileGeneralTab({ profile }: { profile: Profile }) {
 
 /* 2. Tab: Cài đặt tài khoản */
 function AccountSettingsTab({ profile }: { profile: Profile }) {
+  const { t } = useTranslation();
   const [currentPw, setCurrentPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
@@ -723,7 +726,7 @@ function AccountSettingsTab({ profile }: { profile: Profile }) {
       </div>
 
       <div className="form-card-section">
-        <h2 className="section-title">Thay đổi mật khẩu</h2>
+        <h2 className="section-title">{t('profile.changePassword')}</h2>
         <form onSubmit={async e => {
           e.preventDefault();
           setMsg(null);
@@ -805,7 +808,7 @@ function AccountSettingsTab({ profile }: { profile: Profile }) {
       <div className="form-card-section" style={{ marginTop: 28, paddingTop: 24, borderTop: '1px solid #f1f5f9' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <h2 className="section-title" style={{ margin: 0 }}>Yêu cầu chấm dứt tài khoản</h2>
+            <h2 className="section-title" style={{ margin: 0 }}>{t('profile.deleteAccountTitle')}</h2>
             <p className="section-desc" style={{ margin: '4px 0 0 0' }}>
               Khi chấm dứt, toàn bộ tin đăng và dữ liệu cá nhân liên quan của bạn sẽ bị vô hiệu hóa.
             </p>
@@ -923,6 +926,7 @@ function detectCurrentDevice() {
 }
 
 function LoginHistoryTab() {
+  const { t } = useTranslation();
   const [loggingOut, setLoggingOut] = useState(false);
   const [showLogoutAllModal, setShowLogoutAllModal] = useState(false);
   const [countdown, setCountdown] = useState(5);
@@ -972,14 +976,14 @@ function LoginHistoryTab() {
   return (
     <div className="tab-pane-content">
       <div className="tab-header-title">
-        <h1>Quản lý lịch sử đăng nhập</h1>
-        <p className="tab-subtitle">Kiểm soát các phiên làm việc và thiết bị đang đăng nhập vào tài khoản của bạn</p>
+        <h1>{t('profile.historyTitle')}</h1>
+        <p className="tab-subtitle">{t('profile.historySubtitle')}</p>
       </div>
 
       {/* Thiết bị hiện tại */}
       {currentDevice && (
         <div className="form-card-section">
-          <h2 className="section-title">Thiết bị hiện tại</h2>
+          <h2 className="section-title">{t('profile.currentDevice')}</h2>
           <div className="session-device-card current">
             <div className="device-icon">
               {currentDevice.isMobile ? <Smartphone size={22} color="#0284c7" /> : <Monitor size={22} color="#0284c7" />}
@@ -987,7 +991,7 @@ function LoginHistoryTab() {
             <div className="device-details">
               <div className="device-name-row">
                 <strong>{currentDevice.name}</strong>
-                <span className="current-badge">Thiết bị hiện tại</span>
+                <span className="current-badge">{t('profile.currentDeviceBadge')}</span>
               </div>
               <p className="device-meta">{currentDevice.loginTime} · {currentDevice.location}</p>
             </div>
@@ -997,17 +1001,17 @@ function LoginHistoryTab() {
 
       {/* Lịch sử đăng nhập & Đăng xuất tất cả */}
       <div className="form-card-section" style={{ marginTop: 28 }}>
-        <h2 className="section-title">Lịch sử đăng nhập</h2>
+        <h2 className="section-title">{t('profile.loginHistoryHeading')}</h2>
 
         <div className="notice-box-warning">
-          <span>Nếu phát hiện thiết bị lạ, STU Marketplace khuyến khích bạn đổi mật khẩu để tăng cường bảo mật tài khoản.</span>
+          <span>{t('profile.logoutAllWarning')}</span>
           <div style={{ marginTop: 10 }}>
             <button
               type="button"
               className="outline-action-btn"
               onClick={() => setShowLogoutAllModal(true)}
             >
-              Đăng xuất tất cả
+              {t('profile.logoutAllBtn')}
             </button>
           </div>
         </div>
@@ -1031,13 +1035,13 @@ function LoginHistoryTab() {
                   className="outline-action-btn"
                   onClick={() => handleLogoutDevice(device.id)}
                 >
-                  Đăng xuất
+                  {t('nav.signOut')}
                 </button>
               </div>
             ))
           ) : (
             <p style={{ fontSize: 13, color: '#64748b', fontStyle: 'italic' }}>
-              Không có thiết bị phụ nào khác đang đăng nhập.
+              {t('profile.noOtherDevices')}
             </p>
           )}
         </div>

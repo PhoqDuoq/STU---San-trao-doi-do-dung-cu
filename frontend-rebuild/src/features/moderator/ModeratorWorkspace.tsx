@@ -14,6 +14,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useSession } from '@/features/session/Session';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/shared/LanguageSwitcher';
 import { moderatorApi } from './moderatorApi';
 import type { ModeratorMetrics } from './types';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
@@ -23,12 +25,12 @@ import { DisputeResolutionTab } from './components/DisputeResolutionTab';
 import { ReportManagementTab } from './components/ReportManagementTab';
 import { ForbiddenKeywordsTab } from './components/ForbiddenKeywordsTab';
 import { AuditLogsTab } from './components/AuditLogsTab';
-import { ShiftRosterView, DutyStatusBadge } from '../shifts';
 import './moderator.css';
 
-export type ModeratorTabKey = 'listings' | 'students' | 'disputes' | 'reports' | 'keywords' | 'audit' | 'roster';
+export type ModeratorTabKey = 'listings' | 'students' | 'disputes' | 'reports' | 'keywords' | 'audit';
 
 export function ModeratorWorkspace() {
+  const { t } = useTranslation();
   const session = useSession();
   const location = useLocation();
 
@@ -79,7 +81,7 @@ export function ModeratorWorkspace() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tabParam = params.get('tab') as ModeratorTabKey | null;
-    if (tabParam && ['listings', 'students', 'disputes', 'reports', 'keywords', 'audit', 'roster'].includes(tabParam)) {
+    if (tabParam && ['listings', 'students', 'disputes', 'reports', 'keywords', 'audit'].includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }, [location.search]);
@@ -207,39 +209,36 @@ export function ModeratorWorkspace() {
       {/* Topbar Navigation */}
       <header className="moderator-topbar">
         <div className="moderator-brand-wrap">
-          <Link to="/moderator" className="moderator-brand" aria-label="Bàn làm việc Kiểm duyệt viên STU">
+          <Link to="/moderator" className="moderator-brand" aria-label={t('moderator.brandAria')}>
             <span className="brand-mark">S</span>
             <div>
               <strong>STU Marketplace</strong>
-              <small>Không gian Kiểm duyệt</small>
+              <small>{t('moderator.workspaceSubtitle')}</small>
             </div>
           </Link>
           <span className="moderator-role-badge">
             <ShieldCheck size={12} aria-hidden="true" />
-            {isAdmin ? 'Quản trị viên (Admin)' : 'Kiểm duyệt viên (Moderator)'}
+            {isAdmin ? t('moderator.roleAdmin') : t('moderator.roleMod')}
           </span>
         </div>
 
         <div className="moderator-topbar-tools">
-          <DutyStatusBadge
-            staffId={session.user.id}
-            onClick={() => setActiveTab('roster')}
-          />
+          <LanguageSwitcher />
 
           <div className="moderator-user-pill">
             <span className="moderator-avatar">{userInitials}</span>
             <span>{session.user.fullName}</span>
           </div>
 
-          <Link to="/" className="moderator-nav-link" title="Quay về trang mua bán">
+          <Link to="/" className="moderator-nav-link" title={t('moderator.backToMarketTitle')}>
             <ArrowLeft size={15} aria-hidden="true" />
-            <span>Về sàn STU</span>
+            <span>{t('moderator.backToMarket')}</span>
           </Link>
 
           {isAdmin && (
-            <Link to="/admin" className="moderator-nav-link" title="Đến Bảng điều khiển Quản trị viên">
+            <Link to="/admin" className="moderator-nav-link" title={t('moderator.goToAdminTitle')}>
               <ShieldCheck size={15} aria-hidden="true" />
-              <span>Trang Admin</span>
+              <span>{t('moderator.adminPage')}</span>
             </Link>
           )}
         </div>
@@ -250,9 +249,9 @@ export function ModeratorWorkspace() {
         {/* Workspace Header */}
         <header className="workspace-header">
           <div>
-            <h1>Không gian làm việc Kiểm duyệt viên STU</h1>
+            <h1>{t('moderator.headerTitle')}</h1>
             <p className="user-greeting">
-              Xin chào <strong>{session.user.fullName}</strong> ({roles.join(', ')})
+              {t('moderator.greeting')} <strong>{session.user.fullName}</strong> ({roles.join(', ')})
             </p>
           </div>
           <div className="header-action-group">
@@ -264,7 +263,7 @@ export function ModeratorWorkspace() {
               title="Cập nhật lại số liệu thống kê"
             >
               <RefreshCw size={14} className={metricsLoading ? 'animate-spin' : ''} aria-hidden="true" />
-              <span>{metricsLoading ? 'Đang tải...' : 'Làm mới'}</span>
+              <span>{metricsLoading ? t('moderator.loading') : t('moderator.refresh')}</span>
             </button>
           </div>
         </header>
@@ -280,7 +279,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('listings')}
           >
             <div className="metric-card-header">
-              <span>Tin chờ duyệt</span>
+              <span>{t('moderator.metricPendingListings')}</span>
               <div className="metric-card-icon">
                 <Newspaper size={18} />
               </div>
@@ -297,7 +296,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('students')}
           >
             <div className="metric-card-header">
-              <span>SV chờ xác thực</span>
+              <span>{t('moderator.metricPendingVerifications')}</span>
               <div className="metric-card-icon">
                 <GraduationCap size={18} />
               </div>
@@ -314,7 +313,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('disputes')}
           >
             <div className="metric-card-header">
-              <span>Tranh chấp đang xử lý</span>
+              <span>{t('moderator.metricActiveDisputes')}</span>
               <div className="metric-card-icon">
                 <Scale size={18} />
               </div>
@@ -331,7 +330,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('reports')}
           >
             <div className="metric-card-header">
-              <span>Báo cáo chờ xử lý</span>
+              <span>{t('moderator.metricPendingReports')}</span>
               <div className="metric-card-icon">
                 <AlertTriangle size={18} />
               </div>
@@ -348,7 +347,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('keywords')}
           >
             <div className="metric-card-header">
-              <span>Từ khóa cấm</span>
+              <span>{t('moderator.metricForbiddenKeywords')}</span>
               <div className="metric-card-icon">
                 <Ban size={18} />
               </div>
@@ -365,7 +364,7 @@ export function ModeratorWorkspace() {
             onKeyDown={(e) => e.key === 'Enter' && setActiveTab('audit')}
           >
             <div className="metric-card-header">
-              <span>Tác vụ hôm nay</span>
+              <span>{t('moderator.metricActionsToday')}</span>
               <div className="metric-card-icon">
                 <History size={18} />
               </div>
@@ -384,7 +383,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('listings')}
           >
             <Newspaper size={16} aria-hidden="true" />
-            <span>Kiểm duyệt tin đăng</span>
+            <span>{t('moderator.tabListings')}</span>
             {metrics.pendingListings > 0 && (
               <span className="tab-badge has-pending">{metrics.pendingListings}</span>
             )}
@@ -398,7 +397,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('students')}
           >
             <GraduationCap size={16} aria-hidden="true" />
-            <span>Xác thực sinh viên</span>
+            <span>{t('moderator.tabStudents')}</span>
             {metrics.pendingVerifications > 0 && (
               <span className="tab-badge has-pending">{metrics.pendingVerifications}</span>
             )}
@@ -412,7 +411,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('disputes')}
           >
             <Scale size={16} aria-hidden="true" />
-            <span>Xử lý tranh chấp</span>
+            <span>{t('moderator.tabDisputes')}</span>
             {metrics.activeDisputes > 0 && (
               <span className="tab-badge has-pending">{metrics.activeDisputes}</span>
             )}
@@ -426,7 +425,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('reports')}
           >
             <AlertTriangle size={16} aria-hidden="true" />
-            <span>Báo cáo vi phạm</span>
+            <span>{t('moderator.tabReports')}</span>
             {metrics.pendingReports > 0 && (
               <span className="tab-badge has-pending">{metrics.pendingReports}</span>
             )}
@@ -440,7 +439,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('keywords')}
           >
             <Ban size={16} aria-hidden="true" />
-            <span>Từ khóa cấm</span>
+            <span>{t('moderator.tabKeywords')}</span>
             {metrics.totalKeywords > 0 && (
               <span className="tab-badge">{metrics.totalKeywords}</span>
             )}
@@ -454,18 +453,7 @@ export function ModeratorWorkspace() {
             onClick={() => setActiveTab('audit')}
           >
             <History size={16} aria-hidden="true" />
-            <span>Nhật ký kiểm toán</span>
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'roster'}
-            data-testid="tab-roster"
-            className={activeTab === 'roster' ? 'active' : ''}
-            onClick={() => setActiveTab('roster')}
-          >
-            <Calendar size={16} aria-hidden="true" />
-            <span>Lịch trực & Điểm danh</span>
+            <span>{t('moderator.tabAudit')}</span>
           </button>
         </nav>
 
@@ -505,14 +493,6 @@ export function ModeratorWorkspace() {
 
           {activeTab === 'audit' && (
             <AuditLogsTab onRefreshMetrics={fetchMetrics} />
-          )}
-
-          {activeTab === 'roster' && (
-            <ShiftRosterView
-              currentUserRole="MODERATOR"
-              currentUserId={session.user?.id}
-              currentUserName={session.user?.fullName}
-            />
           )}
         </main>
       </div>

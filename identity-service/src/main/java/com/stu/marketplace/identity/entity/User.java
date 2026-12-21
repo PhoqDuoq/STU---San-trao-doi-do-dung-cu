@@ -60,6 +60,10 @@ public class User {
     @Column(name = "verified_at")
     private LocalDateTime verifiedAt;
 
+    /** Lần đăng nhập/refresh token gần nhất; dùng cho "Hoạt động X trước" trên hồ sơ công khai. */
+    @Column(name = "last_active_at")
+    private LocalDateTime lastActiveAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

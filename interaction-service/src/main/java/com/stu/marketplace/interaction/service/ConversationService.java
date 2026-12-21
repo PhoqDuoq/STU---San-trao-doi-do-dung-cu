@@ -51,6 +51,14 @@ public class ConversationService {
     }
 
     @Transactional(readOnly = true)
+    public ResponseStatsResponse getResponseStats(Long sellerId) {
+        java.time.LocalDateTime since = java.time.LocalDateTime.now().minusDays(90);
+        return ResponseStatsResponse.of(
+                conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(sellerId, since),
+                conversationRepository.countRespondedBySeller(sellerId, since));
+    }
+
+    @Transactional(readOnly = true)
     public PagedResponse<ConversationResponse> getMyConversations(Long userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         Page<Conversation> conversationPage = conversationRepository.findByUserParticipation(userId, pageable);

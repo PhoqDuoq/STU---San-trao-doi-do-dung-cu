@@ -19,6 +19,7 @@ pnpm-debug.log*
 # Environment files
 .env
 *.env
+.env.*
 !.env.example
 .env.local
 .env.development.local
@@ -55,8 +56,19 @@ logs/
 # Temporary / Scratch
 tmp/
 temp/
+*.tmp
+*.bak
+*.pid
 .vite/
 **/.vite/
+__pycache__/
+*.py[cod]
+coverage/
+**/coverage/
+test-results/
+playwright-report/
+*.dump
+*.sql.gz
 ~$*
 .agents/
 hinh anh/

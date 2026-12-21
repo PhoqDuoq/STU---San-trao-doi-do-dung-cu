@@ -14,6 +14,7 @@ public class RegisterRequest {
 
     @NotBlank(message = "Email cannot be blank")
     @Email(message = "Email must be valid format")
+    @Pattern(regexp = "(?i)^[^@\\s]+@student\\.stu\\.edu\\.vn$", message = "Only @student.stu.edu.vn email addresses are allowed")
     private String email;
 
     @NotBlank(message = "Password cannot be blank")

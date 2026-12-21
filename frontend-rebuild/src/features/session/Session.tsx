@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { Ban, CheckCircle2, Eye, EyeOff, LogIn, X } from 'lucide-react';
 import { errorText, publicApi, type Envelope } from '@/shared/api';
 import { Button } from '@/shared/ui';
+import { useTranslation } from 'react-i18next';
 import { clearSession, isCurrentSession, sessionGeneration, protectedApi, safeReturn, saveSession, type AuthResult, type SessionUser } from './client';
 type Session = { status: 'guest' | 'loading' | 'authenticated' | 'error'; user: SessionUser | null; retry: () => void };
 const Context = createContext<Session>({ status: 'guest', user: null, retry: () => undefined });
@@ -28,6 +29,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const profile = (event: Event) => { const detail = (event as CustomEvent<{ fullName: string }>).detail; if (detail?.fullName) setState(current => current.user ? { ...current, user: { ...current.user, fullName: detail.fullName } } : current); }; window.addEventListener('stu:profile-updated', profile); window.addEventListener('stu:session-changed', update); window.addEventListener('stu:session-expired', expired); window.addEventListener('storage', storage);
     return () => { cancel(); window.removeEventListener('stu:profile-updated', profile); window.removeEventListener('stu:session-changed', update); window.removeEventListener('stu:session-expired', expired); window.removeEventListener('storage', storage); };
   }, [restore]);
+  // Báo "đang online" mỗi phút khi tab đang mở; tắt tab hoặc ẩn tab thì ngừng, sau 2 phút người khác thấy "Hoạt động X trước".
+  useEffect(() => {
+    if (state.status !== 'authenticated') return;
+    const beat = () => { if (document.visibilityState === 'visible') protectedApi.post('/api/v1/users/me/heartbeat').catch(() => undefined); };
+    beat(); const timer = window.setInterval(beat, 60_000);
+    document.addEventListener('visibilitychange', beat);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', beat); };
+  }, [state.status]);
   return <Context.Provider value={{ ...state, retry: () => window.dispatchEvent(new Event('stu:session-changed')) }}>{children}</Context.Provider>;
 }
 export function SignInPrompt({ returnTo }: { returnTo: string }) {
@@ -35,7 +44,8 @@ export function SignInPrompt({ returnTo }: { returnTo: string }) {
   return <div className="session-prompt" role="status"><LogIn aria-hidden="true"/><h2>{session.status === 'error' ? 'Chưa kiểm tra được phiên đăng nhập' : 'Đăng nhập để lưu và xem lại tin'}</h2><p>{session.status === 'error' ? 'Kết nối đang gặp lỗi. Thử kiểm tra lại phiên trước khi tiếp tục.' : 'Tin đã lưu gắn với tài khoản của bạn. Bạn vẫn có thể xem tin công khai mà không đăng nhập.'}</p>{session.status === 'error' ? <Button onClick={session.retry}>Kiểm tra lại phiên</Button> : <Link className="button primary" to={`/login?redirect=${encodeURIComponent(safeReturn(returnTo))}`}>Đăng nhập</Link>}</div>;
 }
 export function LoginPage() {
-  useEffect(() => { document.title = 'Đăng nhập | STU Marketplace'; }, []);
+  const { t } = useTranslation();
+  useEffect(() => { document.title = t('auth.loginTitle'); }, [t]);
   const active = useRef(true); const lock = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const [params] = useSearchParams(); const location = useLocation(); const navigate = useNavigate(); const session = useSession();
@@ -46,11 +56,11 @@ export function LoginPage() {
   const target = safeReturn(params.get('redirect') || (isVerified ? '/account/profile' : '/account'));
   useEffect(() => { if (session.status === 'authenticated') navigate(target, { replace: true }); }, [session.status, target, navigate]);
   return <section className="login-panel">
-    <div className="login-intro"><span className="brand-mark" aria-hidden="true">S</span><h1>Đăng nhập STU Marketplace</h1><p>Lưu những món đồ bạn quan tâm và xem lại khi cần.</p></div>
+    <div className="login-intro"><span className="brand-mark" aria-hidden="true">S</span><h1>{t('auth.loginHeading')}</h1><p>{t('auth.loginSubtitle')}</p></div>
     {isVerified && (
       <div role="status" style={{ background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 8, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10, color: '#065f46', fontSize: 14 }}>
         <CheckCircle2 size={20} color="#059669" style={{ flexShrink: 0 }} />
-        <span><strong>Xác minh email thành công!</strong> Tài khoản của bạn đã được kích hoạt, vui lòng đăng nhập để tiếp tục.</span>
+        <span><strong>{t('auth.verifiedSuccess')}</strong> {t('auth.verifiedSuccessDesc')}</span>
       </div>
     )}
     <form onSubmit={async event => {
@@ -79,7 +89,7 @@ export function LoginPage() {
       setError('Đăng nhập không thành công. Kiểm tra thông tin hoặc kết nối rồi thử lại.');
     }
     finally { lock.current = false; if (active.current) setBusy(false); }
-  }}><label>Email hoặc mã sinh viên<input autoComplete="username" required value={username} onChange={event => setUsername(event.target.value)}/></label><label htmlFor="login-password">Mật khẩu</label><div className="password-field"><input id="login-password" type={visible ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/><button type="button" className="icon-button" aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}</button></div>{error && <p role="alert" className="field-error">{error}</p>}<Button className="primary" type="submit" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button><p className="auth-switch">Chưa có tài khoản? <Link to={`/register${params.has('redirect') ? `?redirect=${encodeURIComponent(target)}` : ''}`}>Tạo tài khoản</Link></p><Link to="/forgot-password">Quên mật khẩu?</Link></form>
+  }}><label>{t('auth.emailOrStudentCode')}<input autoComplete="username" required value={username} onChange={event => setUsername(event.target.value)}/></label><label htmlFor="login-password">{t('auth.password')}</label><div className="password-field"><input id="login-password" type={visible ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/><button type="button" className="icon-button" aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}</button></div>{error && <p role="alert" className="field-error">{error}</p>}<Button className="primary" type="submit" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.signIn')}</Button><p className="auth-switch">{t('auth.noAccount')} <Link to={`/register${params.has('redirect') ? `?redirect=${encodeURIComponent(target)}` : ''}`}>{t('auth.createAccount')}</Link></p><Link to="/forgot-password">{t('auth.forgotPassword')}</Link></form>
   {bannedModalMessage && (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.55)', padding: 16 }}

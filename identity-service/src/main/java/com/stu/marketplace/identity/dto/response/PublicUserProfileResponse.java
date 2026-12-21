@@ -26,4 +26,5 @@ public class PublicUserProfileResponse {
     private VerificationStatus verificationStatus;
     private boolean isStudentVerified;
     private LocalDateTime createdAt;
+    private LocalDateTime lastActiveAt;
 }

@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm duyệt viên · STU Marketplace (demo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- Bộ icon (theo Lucide, cùng bộ icon frontend đang dùng) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-gavel" viewBox="0 0 24 24"><path d="m14 13-7.5 7.5a2.12 2.12 0 0 1-3-3L11 10M16 16l6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/></symbol>
+</svg>
+
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Điều hướng kiểm duyệt">
+    <a class="brand" href="#overview">
+      <span class="brand-mark">S</span>
+      <span><strong>STU Marketplace</strong><small>Bàn làm việc Kiểm duyệt</small></span>
+    </a>
+    <nav class="nav">
+      <a href="#overview"><svg class="icon"><use href="#i-dashboard"/></svg>Tổng quan</a>
+      <p class="nav-label">Hàng chờ xử lý</p>
+      <a href="#listings"><svg class="icon"><use href="#i-file"/></svg>Duyệt tin đăng<span class="count" data-count="listings">4</span></a>
+      <a href="#students"><svg class="icon"><use href="#i-cap"/></svg>Xác thực sinh viên<span class="count" data-count="students">3</span></a>
+      <a href="#reports"><svg class="icon"><use href="#i-flag"/></svg>Báo cáo vi phạm<span class="count hot" data-count="reports">4</span></a>
+      <a href="#disputes"><svg class="icon"><use href="#i-scale"/></svg>Tranh chấp giao dịch<span class="count hot" data-count="disputes">2</span></a>
+      <p class="nav-label">Cấu hình &amp; tra cứu</p>
+      <a href="#keywords"><svg class="icon"><use href="#i-ban"/></svg>Từ khóa cấm</a>
+      <a href="#audit"><svg class="icon"><use href="#i-history"/></svg>Nhật ký kiểm duyệt</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="duty"><span class="dot"></span>Đang trong ca trực · 13:00–17:00</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- ============ TOPBAR ============ -->
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <label class="search input-icon">
+        <span class="sr-only">Tìm kiếm</span>
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input class="input" type="search" placeholder="Tìm tin đăng, MSSV, mã giao dịch…">
+      </label>
+      <div class="topbar-actions">
+        <a class="btn btn-sm" href="#"><svg class="icon"><use href="#i-back"/></svg>Về trang chủ</a>
+        <button class="icon-btn" aria-label="Thông báo (3 mới)"><svg class="icon"><use href="#i-bell"/></svg><span class="badge-dot"></span></button>
+        <div class="user">
+          <span class="avatar">MT</span>
+          <div><strong>Minh Triết</strong><small>Kiểm duyệt viên</small></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="content" tabindex="-1">
+
+      <!-- ============ 1. TỔNG QUAN ============ -->
+      <section class="screen" id="overview" data-title="Tổng quan">
+        <div class="page-head">
+          <div><h1>Chào buổi chiều, Triết</h1><p>Còn <strong>13 việc</strong> đang chờ bạn trong ca trực hôm nay.</p></div>
+          <a class="btn btn-primary" href="#listings">Bắt đầu duyệt tin<svg class="icon"><use href="#i-next"/></svg></a>
+        </div>
+        <div class="stats">
+          <a class="card stat" href="#listings"><div class="stat-head">Tin chờ duyệt<span class="stat-icon tone-blue"><svg class="icon"><use href="#i-file"/></svg></span></div><strong>4</strong><small>Cũ nhất: 3 giờ trước</small></a>
+          <a class="card stat" href="#students"><div class="stat-head">Chờ xác thực SV<span class="stat-icon tone-violet"><svg class="icon"><use href="#i-cap"/></svg></span></div><strong>3</strong><small>Thẻ SV / email trường</small></a>
+          <a class="card stat" href="#reports"><div class="stat-head">Báo cáo mới<span class="stat-icon tone-red"><svg class="icon"><use href="#i-flag"/></svg></span></div><strong>4</strong><small>1 báo cáo mức nghiêm trọng</small></a>
+          <a class="card stat" href="#disputes"><div class="stat-head">Tranh chấp mở<span class="stat-icon tone-amber"><svg class="icon"><use href="#i-scale"/></svg></span></div><strong>2</strong><small>Cần phản hồi trong 24 giờ</small></a>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>Cần xử lý gấp</h2><a href="#reports">Xem tất cả</a></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Việc</th><th>Loại</th><th>Chờ</th><th></th></tr></thead>
+              <tbody>
+                <tr><td><strong>Bán đề thi cuối kỳ CTDL&amp;GT có đáp án</strong><span class="sub">3 người báo cáo · Hàng cấm</span></td><td><span class="pill bad">Báo cáo</span></td><td class="mono">5 giờ</td><td><a class="btn btn-sm" href="#reports">Xử lý</a></td></tr>
+                <tr><td><strong>GD-2412-0087 · Casio fx-580VN X</strong><span class="sub">Người mua nói máy bị lỗi phím</span></td><td><span class="pill pending">Tranh chấp</span></td><td class="mono">20 giờ</td><td><a class="btn btn-sm" href="#disputes">Xử lý</a></td></tr>
+                <tr><td><strong>Bộ thước vẽ kỹ thuật + compa Ý</strong><span class="sub">Chứa từ khóa gắn cờ “inbox zalo”</span></td><td><span class="pill info">Tin đăng</span></td><td class="mono">3 giờ</td><td><a class="btn btn-sm" href="#listings">Xử lý</a></td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Hoạt động gần đây</h2><a href="#audit">Nhật ký</a></div>
+            <ul class="list">
+              <li><span class="stat-icon tone-green"><svg class="icon"><use href="#i-check"/></svg></span><div>Bạn đã <strong>duyệt</strong> tin “Laptop Dell Latitude 7490”<time>12 phút trước</time></div></li>
+              <li><span class="stat-icon tone-red"><svg class="icon"><use href="#i-x"/></svg></span><div>Bạn đã <strong>từ chối</strong> tin “Thuốc giảm cân cấp tốc”<time>35 phút trước</time></div></li>
+              <li><span class="stat-icon tone-violet"><svg class="icon"><use href="#i-cap"/></svg></span><div>Lê Hoàng đã <strong>xác thực</strong> SV DH52201188<time>1 giờ trước</time></div></li>
+              <li><span class="stat-icon tone-amber"><svg class="icon"><use href="#i-gavel"/></svg></span><div>Lê Hoàng đã <strong>cảnh cáo</strong> tài khoản phamvu.dh51<time>2 giờ trước</time></div></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2. DUYỆT TIN ĐĂNG ============ -->
+      <section class="screen" id="listings" data-title="Duyệt tin đăng" hidden>
+        <div class="page-head">
+          <div><h1>Duyệt tin đăng</h1><p>Kiểm tra nội dung, hình ảnh và giá trước khi tin hiển thị cho sinh viên.</p></div>
+          <p class="muted shortcuts">Phím tắt: <kbd>A</kbd> duyệt · <kbd>R</kbd> từ chối · <kbd>↑</kbd><kbd>↓</kbd> chuyển tin</p>
+        </div>
+        <div class="toolbar">
+          <label class="input-icon"><span class="sr-only">Tìm tin</span><svg class="icon"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Tìm theo tiêu đề, người bán…"></label>
+          <div class="chips" role="group" aria-label="Lọc">
+            <button class="chip" aria-pressed="true">Tất cả (4)</button>
+            <button class="chip" aria-pressed="false">Bị gắn cờ (1)</button>
+            <button class="chip" aria-pressed="false">Giáo trình</button>
+            <button class="chip" aria-pressed="false">Điện tử</button>
+          </div>
+        </div>
+        <div class="review">
+          <div class="card queue" role="listbox" aria-label="Danh sách tin chờ duyệt" id="queue">
+            <button class="queue-item" role="option" aria-selected="true" data-item="listings"
+              data-title="Bộ thước vẽ kỹ thuật + compa Ý (dùng 1 học kỳ)" data-price="120.000 ₫" data-seller="Võ Thị Mai · DH52104477"
+              data-cat="Dụng cụ học tập" data-cond="Như mới · 92%" data-time="3 giờ trước" data-flag="inbox zalo"
+              data-desc="Bộ thước vẽ kỹ thuật đầy đủ: thước T, eke 30/60, eke 45, compa Ý. Dùng cho môn Vẽ kỹ thuật 1 kỳ, còn rất mới. Ai cần inbox zalo 09xx để lấy giá tốt nha.">
+              <span class="thumb"><svg class="icon"><use href="#i-image"/></svg></span>
+              <span><strong>Bộ thước vẽ kỹ thuật + compa Ý (dùng 1 học kỳ)</strong><span class="meta"><span class="tag red">Gắn cờ</span>120.000 ₫ · 3 giờ trước</span></span>
+            </button>
+            <button class="queue-item" role="option" aria-selected="false" data-item="listings"
+              data-title="Giáo trình Giải tích 1 & 2 (bản in chuẩn STU)" data-price="45.000 ₫" data-seller="Nguyễn Thành Long · DH52002010"
+              data-cat="Giáo trình & Sách" data-cond="Đã qua sử dụng · 88%" data-time="2 giờ trước" data-flag=""
+              data-desc="Giáo trình Giải tích 1 và 2 bản in chuẩn, có ghi chú bài tập mẫu và đề cương ôn tập. Sách lành lặn, không mất trang, đã bao bìa kiếng.">
+              <span class="thumb"><svg class="icon"><use href="#i-image"/></svg></span>
+              <span><strong>Giáo trình Giải tích 1 &amp; 2 (bản in chuẩn STU)</strong><span class="meta">45.000 ₫ · 2 giờ trước</span></span>
+            </button>
+            <button class="queue-item" role="option" aria-selected="false" data-item="listings"
+              data-title="Áo blouse thực hành phòng thí nghiệm STU (Size L)" data-price="60.000 ₫" data-seller="Trần Thị Thu Hà · DH52103401"
+              data-cat="Đồng phục & Phụ kiện" data-cond="Như mới · 95%" data-time="1 giờ trước" data-flag=""
+              data-desc="Áo blouse trắng có thêu logo STU. Chỉ mặc 3 buổi thực hành Hóa lý, đã giặt ủi sạch, cúc còn đủ, không ố vàng.">
+              <span class="thumb"><svg class="icon"><use href="#i-image"/></svg></span>
+              <span><strong>Áo blouse thực hành phòng thí nghiệm STU (Size L)</strong><span class="meta">60.000 ₫ · 1 giờ trước</span></span>
+            </button>
+            <button class="queue-item" role="option" aria-selected="false" data-item="listings"
+              data-title="Máy tính Casio fx-580VN X còn bảo hành" data-price="390.000 ₫" data-seller="Phạm Quốc Bảo · DH52200871"
+              data-cat="Điện tử & Máy tính" data-cond="Như mới · 97%" data-time="25 phút trước" data-flag=""
+              data-desc="Máy mua tháng 9, còn bảo hành chính hãng đến 09/2027. Đầy đủ hộp, sách hướng dẫn, nắp trượt. Giao dịch tại cổng trường.">
+              <span class="thumb"><svg class="icon"><use href="#i-image"/></svg></span>
+              <span><strong>Máy tính Casio fx-580VN X còn bảo hành</strong><span class="meta">390.000 ₫ · 25 phút trước</span></span>
+            </button>
+            <div class="empty" id="queueEmpty" hidden><svg class="icon"><use href="#i-check"/></svg><strong>Đã duyệt hết!</strong>Không còn tin nào chờ duyệt.</div>
+          </div>
+
+          <article class="card detail" id="detail" aria-live="polite">
+            <div class="card-head">
+              <div><h2 id="d-title"></h2><span class="muted" id="d-meta"></span></div>
+              <span class="pill pending">Chờ duyệt</span>
+            </div>
+            <div class="detail-body">
+              <div class="alert warn" id="d-flag"><svg class="icon"><use href="#i-alert"/></svg><div>Hệ thống gắn cờ: mô tả chứa từ khóa <mark id="d-flag-word"></mark> (mức <strong>Gắn cờ chờ duyệt</strong>). Kiểm tra xem người bán có kéo giao dịch ra ngoài nền tảng không.</div></div>
+              <div class="gallery">
+                <button class="thumb" data-open="imgDialog" aria-label="Xem ảnh 1"><svg class="icon"><use href="#i-image"/></svg></button>
+                <button class="thumb" data-open="imgDialog" aria-label="Xem ảnh 2"><svg class="icon"><use href="#i-image"/></svg></button>
+                <button class="thumb" data-open="imgDialog" aria-label="Xem ảnh 3"><svg class="icon"><use href="#i-image"/></svg></button>
+                <button class="thumb" data-open="imgDialog" aria-label="Xem ảnh 4"><svg class="icon"><use href="#i-image"/></svg></button>
+                <button class="thumb" data-open="imgDialog" aria-label="Xem ảnh 5"><svg class="icon"><use href="#i-image"/></svg></button>
+              </div>
+              <div class="price mono" id="d-price"></div>
+              <dl class="kv">
+                <div><dt>Người bán</dt><dd id="d-seller"></dd></div>
+                <div><dt>Danh mục</dt><dd id="d-cat"></dd></div>
+                <div><dt>Tình trạng</dt><dd id="d-cond"></dd></div>
+              </dl>
+              <div><h3>Mô tả</h3><p class="muted" id="d-desc" style="margin-top:6px"></p></div>
+            </div>
+            <div class="detail-foot">
+              <button class="btn btn-danger" data-open="rejectDialog"><svg class="icon"><use href="#i-x"/></svg>Từ chối</button>
+              <button class="btn btn-success" id="approveBtn"><svg class="icon"><use href="#i-check"/></svg>Duyệt &amp; đăng tin</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ 3. XÁC THỰC SINH VIÊN ============ -->
+      <section class="screen" id="students" data-title="Xác thực sinh viên" hidden>
+        <div class="page-head">
+          <div><h1>Xác thực sinh viên</h1><p>Đối chiếu MSSV, họ tên và ảnh thẻ sinh viên trước khi cấp huy hiệu “Sinh viên STU”.</p></div>
+        </div>
+        <div class="toolbar">
+          <label class="input-icon"><span class="sr-only">Tìm sinh viên</span><svg class="icon"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Tìm MSSV, email…"></label>
+          <div class="chips" role="group" aria-label="Lọc trạng thái">
+            <button class="chip" aria-pressed="true">Chờ đối soát (3)</button>
+            <button class="chip" aria-pressed="false">Đã xác thực</button>
+            <button class="chip" aria-pressed="false">Đã từ chối</button>
+          </div>
+        </div>
+        <div class="card table-wrap"><table>
+          <thead><tr><th>Sinh viên</th><th>MSSV</th><th>Khoa</th><th>Minh chứng</th><th>Gửi lúc</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+          <tbody>
+            <tr data-item="students"><td><div class="person"><span class="avatar">NL</span><div><strong>Ngô Gia Linh</strong><span class="sub">linh.ng.dh52301122@student.stu.edu.vn</span></div></div></td><td class="mono">DH52301122</td><td>Công nghệ thông tin</td><td><button class="btn btn-sm" data-open="imgDialog"><svg class="icon"><use href="#i-eye"/></svg>Ảnh thẻ SV</button></td><td>09:42 · 20/12</td><td><span class="pill pending">Chờ đối soát</span></td>
+              <td><div class="row-actions"><button class="btn btn-sm btn-danger" data-open="rejectDialog">Từ chối</button><button class="btn btn-sm btn-success" data-done="Đã xác thực sinh viên Ngô Gia Linh">Xác thực</button></div></td></tr>
+            <tr data-item="students"><td><div class="person"><span class="avatar">TK</span><div><strong>Trương Minh Khoa</strong><span class="sub">khoa.tm.dh51904455@student.stu.edu.vn</span></div></div></td><td class="mono">DH51904455</td><td>Điện – Điện tử</td><td><button class="btn btn-sm" data-open="imgDialog"><svg class="icon"><use href="#i-eye"/></svg>Ảnh thẻ SV</button></td><td>08:15 · 20/12</td><td><span class="pill pending">Chờ đối soát</span></td>
+              <td><div class="row-actions"><button class="btn btn-sm btn-danger" data-open="rejectDialog">Từ chối</button><button class="btn btn-sm btn-success" data-done="Đã xác thực sinh viên Trương Minh Khoa">Xác thực</button></div></td></tr>
+            <tr data-item="students"><td><div class="person"><span class="avatar">HP</span><div><strong>Huỳnh Phúc</strong><span class="sub">phuc.huynh99@gmail.com</span></div></div></td><td class="mono">DH52xxxx</td><td>—</td><td><button class="btn btn-sm" data-open="imgDialog"><svg class="icon"><use href="#i-eye"/></svg>Ảnh thẻ SV</button></td><td>21:03 · 19/12</td><td><span class="pill bad">MSSV không hợp lệ</span></td>
+              <td><div class="row-actions"><button class="btn btn-sm btn-danger" data-open="rejectDialog">Từ chối</button><button class="btn btn-sm btn-success" data-done="Đã xác thực sinh viên Huỳnh Phúc">Xác thực</button></div></td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <!-- ============ 4. BÁO CÁO VI PHẠM ============ -->
+      <section class="screen" id="reports" data-title="Báo cáo vi phạm" hidden>
+        <div class="page-head">
+          <div><h1>Báo cáo vi phạm</h1><p>Báo cáo từ người dùng về tin đăng, tài khoản và tin nhắn. Sắp xếp theo mức độ nghiêm trọng.</p></div>
+        </div>
+        <div class="toolbar">
+          <div class="chips" role="group" aria-label="Lọc trạng thái">
+            <button class="chip" aria-pressed="true">Chờ xử lý (3)</button>
+            <button class="chip" aria-pressed="false">Đang điều tra (1)</button>
+            <button class="chip" aria-pressed="false">Đã giải quyết</button>
+            <button class="chip" aria-pressed="false">Đã bác bỏ</button>
+          </div>
+          <select class="select" style="width:auto" aria-label="Loại đối tượng"><option>Mọi đối tượng</option><option>Tin đăng</option><option>Tài khoản</option><option>Tin nhắn</option></select>
+        </div>
+        <div class="card table-wrap"><table>
+          <thead><tr><th>Đối tượng bị báo cáo</th><th>Lý do</th><th>Số báo cáo</th><th>Trạng thái</th><th>Gửi lúc</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+          <tbody>
+            <tr data-item="reports"><td><strong>Bán đề thi cuối kỳ CTDL&amp;GT có đáp án</strong><span class="sub">Tin đăng #2231 · bởi tuan.le.dh51</span></td><td><span class="tag red">Hàng cấm / Đề thi</span></td><td class="mono">3</td><td><span class="pill pending">Chờ xử lý</span></td><td>07:20 · 20/12</td><td><div class="row-actions"><button class="btn btn-sm btn-primary" data-open="reportDialog">Xử lý</button></div></td></tr>
+            <tr data-item="reports"><td><strong>Tài khoản “shop_dien_thoai_gia_re”</strong><span class="sub">Tài khoản · nhận cọc rồi chặn liên lạc</span></td><td><span class="tag red">Lừa đảo</span></td><td class="mono">2</td><td><span class="pill info">Đang điều tra</span></td><td>16:45 · 19/12</td><td><div class="row-actions"><button class="btn btn-sm btn-primary" data-open="reportDialog">Xử lý</button></div></td></tr>
+            <tr data-item="reports"><td><strong>Tin nhắn trong hội thoại #8812</strong><span class="sub">Tin nhắn · ngôn từ xúc phạm</span></td><td><span class="tag">Nội dung thô tục</span></td><td class="mono">1</td><td><span class="pill pending">Chờ xử lý</span></td><td>14:02 · 19/12</td><td><div class="row-actions"><button class="btn btn-sm btn-primary" data-open="reportDialog">Xử lý</button></div></td></tr>
+            <tr data-item="reports"><td><strong>Đăng 6 tin giống nhau “Pass phòng trọ Q8”</strong><span class="sub">Tin đăng #2198 · bởi an.pham.dh53</span></td><td><span class="tag">Spam</span></td><td class="mono">1</td><td><span class="pill pending">Chờ xử lý</span></td><td>10:30 · 19/12</td><td><div class="row-actions"><button class="btn btn-sm btn-primary" data-open="reportDialog">Xử lý</button></div></td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <!-- ============ 5. TRANH CHẤP ============ -->
+      <section class="screen" id="disputes" data-title="Tranh chấp giao dịch" hidden>
+        <div class="page-head">
+          <div><h1>Tranh chấp giao dịch</h1><p>Nghe cả hai bên, xem lịch sử giao dịch rồi đưa ra phán quyết.</p></div>
+        </div>
+        <div class="disputes">
+          <article class="card" data-item="disputes">
+            <div class="card-head">
+              <div><h2>GD-2412-0087 · Máy tính Casio fx-580VN X</h2><span class="muted">Mua bán · 350.000 ₫ · gặp tại Cổng chính STU, 18/12</span></div>
+              <span class="pill bad">Đang khiếu nại · 20 giờ</span>
+            </div>
+            <div class="dispute-grid">
+              <div class="party"><div class="person"><span class="avatar">QB</span><div><strong>Người mua · Quốc Bảo</strong><span class="sub">DH52200871 · uy tín 4.8★</span></div></div>
+                <p class="quote">“Về nhà bấm thì phím SHIFT và số 7 bị liệt, người bán không chịu nhận lại máy.”</p>
+                <button class="btn btn-sm" data-open="imgDialog" style="justify-self:start"><svg class="icon"><use href="#i-image"/></svg>2 ảnh minh chứng</button></div>
+              <div class="party"><div class="person"><span class="avatar">ĐK</span><div><strong>Người bán · Đức Khang</strong><span class="sub">DH51803320 · uy tín 4.2★</span></div></div>
+                <p class="quote">“Lúc giao bạn ấy đã bấm thử và đồng ý. Máy hư sau đó không phải lỗi của mình.”</p></div>
+              <div>
+                <h3 style="margin-bottom:12px">Diễn biến</h3>
+                <ol class="timeline">
+                  <li>Người mua gửi yêu cầu<time>15/12 · 20:11</time></li>
+                  <li>Người bán chấp nhận, hẹn gặp<time>16/12 · 08:30</time></li>
+                  <li>Hai bên xác nhận hoàn tất<time>18/12 · 11:05</time></li>
+                  <li class="now"><strong>Người mua mở khiếu nại</strong><time>19/12 · 16:20</time></li>
+                </ol>
+              </div>
+            </div>
+            <div class="detail-foot">
+              <button class="btn" data-done="Đã gửi yêu cầu bổ sung minh chứng cho 2 bên" data-keep>Yêu cầu bổ sung minh chứng</button>
+              <button class="btn btn-primary" data-open="disputeDialog"><svg class="icon"><use href="#i-gavel"/></svg>Đưa ra phán quyết</button>
+            </div>
+          </article>
+          <article class="card" data-item="disputes">
+            <div class="card-head">
+              <div><h2>GD-2412-0064 · Sách “Lập trình hướng đối tượng Java”</h2><span class="muted">Trao đổi · đổi lấy giáo trình Mạng máy tính</span></div>
+              <span class="pill pending">Đang khiếu nại · 6 giờ</span>
+            </div>
+            <div class="dispute-grid">
+              <div class="party"><div class="person"><span class="avatar">TV</span><div><strong>Bên A · Thanh Vy</strong><span class="sub">DH52105590</span></div></div><p class="quote">“Hẹn 2 lần bạn ấy đều không tới, mình đã gửi sách qua bạn cùng lớp.”</p></div>
+              <div class="party"><div class="person"><span class="avatar">HN</span><div><strong>Bên B · Hữu Nghĩa</strong><span class="sub">DH52007741</span></div></div><p class="quote">Chưa phản hồi · đã nhắc 1 lần</p></div>
+              <div><h3 style="margin-bottom:12px">Diễn biến</h3><ol class="timeline"><li>Tạo đề nghị trao đổi<time>17/12 · 10:00</time></li><li class="now"><strong>Bên A mở khiếu nại</strong><time>20/12 · 06:12</time></li></ol></div>
+            </div>
+            <div class="detail-foot">
+              <button class="btn" data-done="Đã gửi nhắc nhở tới Hữu Nghĩa" data-keep>Nhắc bên B phản hồi</button>
+              <button class="btn btn-primary" data-open="disputeDialog"><svg class="icon"><use href="#i-gavel"/></svg>Đưa ra phán quyết</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ 6. TỪ KHÓA CẤM ============ -->
+      <section class="screen" id="keywords" data-title="Từ khóa cấm" hidden>
+        <div class="page-head">
+          <div><h1>Từ khóa cấm</h1><p>Tin đăng chứa từ khóa sẽ bị tự động từ chối hoặc gắn cờ để kiểm duyệt viên xem.</p></div>
+          <button class="btn btn-primary" data-open="keywordDialog"><svg class="icon"><use href="#i-plus"/></svg>Thêm từ khóa</button>
+        </div>
+        <div class="grid-2">
+          <div class="card table-wrap"><table style="min-width:560px">
+            <thead><tr><th>Từ khóa</th><th>Nhóm</th><th>Mức xử lý</th><th>Bật</th><th><span class="sr-only">Xóa</span></th></tr></thead>
+            <tbody>
+              <tr><td><strong>đề thi có đáp án</strong></td><td>Gian lận học thuật</td><td><span class="pill bad">Tự động từ chối</span></td><td><label class="switch"><input type="checkbox" checked aria-label="Bật từ khóa đề thi có đáp án"><span></span></label></td><td><button class="icon-btn" aria-label="Xóa"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+              <tr><td><strong>thuốc giảm cân</strong></td><td>Hàng cấm</td><td><span class="pill bad">Tự động từ chối</span></td><td><label class="switch"><input type="checkbox" checked aria-label="Bật từ khóa thuốc giảm cân"><span></span></label></td><td><button class="icon-btn" aria-label="Xóa"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+              <tr><td><strong>inbox zalo</strong></td><td>Kéo giao dịch ra ngoài</td><td><span class="pill pending">Gắn cờ chờ duyệt</span></td><td><label class="switch"><input type="checkbox" checked aria-label="Bật từ khóa inbox zalo"><span></span></label></td><td><button class="icon-btn" aria-label="Xóa"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+              <tr><td><strong>chuyển khoản cọc trước</strong></td><td>Nguy cơ lừa đảo</td><td><span class="pill pending">Gắn cờ chờ duyệt</span></td><td><label class="switch"><input type="checkbox" checked aria-label="Bật từ khóa chuyển khoản cọc trước"><span></span></label></td><td><button class="icon-btn" aria-label="Xóa"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+              <tr><td><strong>vape</strong></td><td>Hàng cấm</td><td><span class="pill bad">Tự động từ chối</span></td><td><label class="switch"><input type="checkbox" aria-label="Bật từ khóa vape"><span></span></label></td><td><button class="icon-btn" aria-label="Xóa"><svg class="icon"><use href="#i-trash"/></svg></button></td></tr>
+            </tbody>
+          </table></div>
+          <div class="card card-pad checker">
+            <h2>Kiểm tra thử nội dung</h2>
+            <label class="field"><span>Dán tiêu đề hoặc mô tả tin đăng</span>
+              <textarea class="textarea" id="checkText">Bán đề thi có đáp án môn Giải tích, ai cần inbox zalo nhé</textarea></label>
+            <button class="btn" id="checkBtn" style="justify-self:start"><svg class="icon"><use href="#i-search"/></svg>Kiểm tra</button>
+            <div class="check-result" id="checkResult" aria-live="polite">Nhấn “Kiểm tra” để xem kết quả.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 7. NHẬT KÝ ============ -->
+      <section class="screen" id="audit" data-title="Nhật ký kiểm duyệt" hidden>
+        <div class="page-head">
+          <div><h1>Nhật ký kiểm duyệt</h1><p>Mọi thao tác của kiểm duyệt viên đều được ghi lại, không thể chỉnh sửa.</p></div>
+          <button class="btn">Xuất CSV</button>
+        </div>
+        <div class="toolbar">
+          <label class="input-icon"><span class="sr-only">Tìm nhật ký</span><svg class="icon"><use href="#i-search"/></svg><input class="input" type="search" placeholder="Tìm theo đối tượng, lý do…"></label>
+          <select class="select" style="width:auto" aria-label="Người thực hiện"><option>Mọi kiểm duyệt viên</option><option>Minh Triết</option><option>Lê Hoàng</option></select>
+          <select class="select" style="width:auto" aria-label="Hành động"><option>Mọi hành động</option><option>Duyệt tin</option><option>Từ chối tin</option><option>Xử phạt</option></select>
+        </div>
+        <div class="card table-wrap"><table>
+          <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Lý do</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">14:05 · 20/12</td><td>Minh Triết</td><td><span class="pill ok">Duyệt tin</span></td><td>Laptop Dell Latitude 7490<span class="sub">Tin đăng #2240</span></td><td class="muted">—</td></tr>
+            <tr><td class="mono">13:42 · 20/12</td><td>Minh Triết</td><td><span class="pill bad">Từ chối tin</span></td><td>Thuốc giảm cân cấp tốc<span class="sub">Tin đăng #2237</span></td><td>Hàng cấm theo quy định</td></tr>
+            <tr><td class="mono">13:10 · 20/12</td><td>Lê Hoàng</td><td><span class="pill info">Xác thực SV</span></td><td>Phan Thu Trang<span class="sub">DH52201188</span></td><td class="muted">—</td></tr>
+            <tr><td class="mono">12:01 · 20/12</td><td>Lê Hoàng</td><td><span class="pill pending">Cảnh cáo</span></td><td>phamvu.dh51<span class="sub">Tài khoản #418</span></td><td>Spam tin đăng lặp lại</td></tr>
+            <tr><td class="mono">17:30 · 19/12</td><td>Lê Hoàng</td><td><span class="pill bad">Tạm khóa 7 ngày</span></td><td>shop_tai_nghe_xin<span class="sub">Tài khoản #377</span></td><td>Nhận cọc không giao hàng</td></tr>
+            <tr><td class="mono">16:12 · 19/12</td><td>Minh Triết</td><td><span class="pill neutral">Thêm từ khóa</span></td><td>“vape”<span class="sub">Từ khóa cấm</span></td><td class="muted">—</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ DIALOGS ============ -->
+<dialog id="rejectDialog" aria-labelledby="rejectTitle">
+  <form method="dialog">
+    <div class="dialog-head"><h2 id="rejectTitle">Từ chối</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <div class="field"><span>Lý do thường gặp</span>
+        <div class="reasons">
+          <button type="button" class="chip" data-reason="Ảnh không rõ hoặc không phải ảnh thật của sản phẩm.">Ảnh không rõ</button>
+          <button type="button" class="chip" data-reason="Mô tả kéo giao dịch ra ngoài nền tảng (Zalo/SĐT).">Liên hệ ngoài nền tảng</button>
+          <button type="button" class="chip" data-reason="Sản phẩm thuộc danh mục cấm.">Hàng cấm</button>
+          <button type="button" class="chip" data-reason="Thông tin không khớp với minh chứng.">Không khớp thông tin</button>
+        </div>
+      </div>
+      <label class="field"><span>Lý do gửi người dùng <span style="color:var(--danger)">*</span></span>
+        <textarea class="textarea" id="rejectReason" required minlength="10" placeholder="Viết rõ lý do để người dùng sửa và gửi lại…"></textarea>
+        <small>Tối thiểu 10 ký tự. Người dùng sẽ nhận được thông báo kèm lý do này.</small></label>
+    </div>
+    <div class="dialog-foot"><button class="btn" value="cancel" formnovalidate>Hủy</button><button class="btn btn-danger solid" value="ok">Xác nhận từ chối</button></div>
+  </form>
+</dialog>
+
+<dialog id="reportDialog" aria-labelledby="reportTitle">
+  <form method="dialog">
+    <div class="dialog-head"><h2 id="reportTitle">Xử lý báo cáo</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <div class="alert danger"><svg class="icon"><use href="#i-alert"/></svg><div><strong>3 người</strong> cùng báo cáo đối tượng này. Ghi chú người báo cáo: “Tin bán đề thi cuối kỳ kèm đáp án, vi phạm quy chế thi.”</div></div>
+      <label class="field"><span>Hướng xử lý</span>
+        <select class="select" required>
+          <option value="">— Chọn hướng xử lý —</option>
+          <option>Không vi phạm · bác bỏ báo cáo</option>
+          <option>Gửi cảnh cáo nhắc nhở</option>
+          <option selected>Gỡ nội dung vi phạm</option>
+          <option>Gỡ nội dung + tạm khóa 7 ngày</option>
+          <option>Khóa tài khoản vĩnh viễn</option>
+        </select></label>
+      <label class="field"><span>Ghi chú nội bộ</span><textarea class="textarea" placeholder="Chỉ kiểm duyệt viên thấy ghi chú này"></textarea></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked> Thông báo kết quả cho người báo cáo</label>
+    </div>
+    <div class="dialog-foot"><button class="btn" value="cancel" formnovalidate>Hủy</button><button class="btn btn-primary" value="ok">Xác nhận xử lý</button></div>
+  </form>
+</dialog>
+
+<dialog id="disputeDialog" aria-labelledby="disputeTitle">
+  <form method="dialog">
+    <div class="dialog-head"><h2 id="disputeTitle">Phán quyết tranh chấp</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:13px;margin-bottom:6px">Kết luận</legend>
+        <label style="display:flex;gap:8px"><input type="radio" name="verdict" required> Người mua đúng · yêu cầu hoàn tiền / trả hàng</label>
+        <label style="display:flex;gap:8px"><input type="radio" name="verdict"> Người bán đúng · giữ giao dịch hoàn tất</label>
+        <label style="display:flex;gap:8px"><input type="radio" name="verdict"> Hủy giao dịch, không bên nào bị phạt</label>
+      </fieldset>
+      <label class="field"><span>Lý do (gửi cho cả hai bên) <span style="color:var(--danger)">*</span></span><textarea class="textarea" required minlength="10"></textarea></label>
+    </div>
+    <div class="dialog-foot"><button class="btn" value="cancel" formnovalidate>Hủy</button><button class="btn btn-primary" value="ok">Gửi phán quyết</button></div>
+  </form>
+</dialog>
+
+<dialog id="keywordDialog" aria-labelledby="kwTitle">
+  <form method="dialog">
+    <div class="dialog-head"><h2 id="kwTitle">Thêm từ khóa cấm</h2><button class="icon-btn" value="cancel" formnovalidate aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body">
+      <label class="field"><span>Từ khóa <span style="color:var(--danger)">*</span></span><input class="input" required placeholder="VD: bán tài khoản"></label>
+      <label class="field"><span>Nhóm</span><input class="input" placeholder="VD: Hàng cấm"></label>
+      <label class="field"><span>Mức xử lý</span><select class="select"><option>Gắn cờ chờ duyệt</option><option>Tự động từ chối</option></select>
+        <small>“Tự động từ chối” sẽ chặn tin ngay, không qua kiểm duyệt viên.</small></label>
+    </div>
+    <div class="dialog-foot"><button class="btn" value="cancel" formnovalidate>Hủy</button><button class="btn btn-primary" value="ok">Thêm</button></div>
+  </form>
+</dialog>
+
+<dialog id="imgDialog" aria-label="Xem ảnh" style="width:min(720px,calc(100vw - 32px))">
+  <form method="dialog">
+    <div class="dialog-head"><h2>Xem ảnh</h2><button class="icon-btn" value="cancel" aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog-body"><div class="thumb" style="width:100%;height:auto;aspect-ratio:4/3"><svg class="icon" style="width:48px;height:48px"><use href="#i-image"/></svg></div>
+      <p class="muted">Demo: ảnh thật sẽ lấy từ storageKey của tin đăng / minh chứng.</p></div>
+  </form>
+</dialog>
+
+<div class="toast-host" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

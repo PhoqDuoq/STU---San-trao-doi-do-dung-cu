@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mua sắm · STU Marketplace (demo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- Bộ icon (theo Lucide, cùng bộ icon frontend đang dùng) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+  <!-- icon danh mục -->
+  <symbol id="c-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  <symbol id="c-laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 20h20"/></symbol>
+  <symbol id="c-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="c-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14v4M8 18h.01M12 18h.01"/></symbol>
+  <symbol id="c-armchair" viewBox="0 0 24 24"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H7v-2a2 2 0 0 0-4 0Z"/><path d="M5 18v2M19 18v2"/></symbol>
+  <symbol id="c-home" viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-8h6v8"/></symbol>
+  <symbol id="c-flask" viewBox="0 0 24 24"><path d="M10 2v7.5L4.2 19a2 2 0 0 0 1.7 3h12.2a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/></symbol>
+  <symbol id="c-ruler" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/></symbol>
+  <symbol id="c-shirt" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></symbol>
+  <symbol id="c-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm-3 11.5V14l-3-3 4-3 2 3h2"/></symbol>
+  <symbol id="c-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M4.9 4.9a15 15 0 0 1 14.2 14.2M2 12a15 15 0 0 1 10 10M12 2a15 15 0 0 1 10 10"/></symbol>
+  <symbol id="c-headphones" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="c-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12M3.3 7 12 12l8.7-5"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Đến nội dung chính</a>
+
+<!-- ============ HEADER ============ -->
+<header class="site-header" id="header">
+  <div class="topbar">
+    <div class="cat-menu">
+      <button class="icon-btn" id="catBtn" aria-expanded="false" aria-controls="catPanel" aria-label="Danh mục"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <div class="popover cat-panel" id="catPanel" hidden>
+        <p class="pop-title">Danh mục</p>
+        <div class="cat-cols"><ul class="cat-roots" id="catRoots"></ul><ul class="cat-children" id="catChildren"></ul></div>
+      </div>
+    </div>
+    <a class="brand" href="#home" aria-label="STU Marketplace — Trang chủ"><img class="brand-logo" src="assets/logo-header.png" alt="STU Marketplace" width="101" height="56"></a>
+    <form class="top-search" role="search" data-search>
+      <label class="sr-only" for="topQ">Tìm đồ dùng</label>
+      <input id="topQ" type="search" name="q" placeholder="Bạn muốn tìm gì?" data-i18n-ph="q" autocomplete="off">
+      <button class="round-search" aria-label="Tìm kiếm"><svg class="icon"><use href="#i-search"/></svg></button>
+    </form>
+    <nav class="actions" aria-label="Tiện ích">
+      <a class="icon-btn" href="#saved" aria-label="Tin đã lưu"><svg class="icon"><use href="#i-heart"/></svg><span class="dot-count" data-saved-count hidden></span></a>
+      <div class="rel">
+        <button class="icon-btn" id="bellBtn" aria-expanded="false" aria-controls="bellPanel" aria-label="Thông báo (2 chưa đọc)"><svg class="icon"><use href="#i-bell"/></svg><span class="dot-count">2</span></button>
+        <div class="popover bell-panel" id="bellPanel" hidden>
+          <p class="pop-title">Thông báo</p>
+          <ul class="notes">
+            <li class="unread"><svg class="icon"><use href="#i-chat"/></svg><div><strong>Minh Anh đã nhắn tin cho bạn</strong><p>“Giáo trình Giải tích 1 còn không bạn?”</p><time>5 phút trước</time></div></li>
+            <li class="unread"><svg class="icon"><use href="#i-shield"/></svg><div><strong>Tin đăng đã được duyệt</strong><p>“Quạt bàn Senko” đang hiển thị trên chợ.</p><time>1 giờ trước</time></div></li>
+            <li><svg class="icon"><use href="#i-bookmark"/></svg><div><strong>Có 3 tin mới cho tìm kiếm “laptop”</strong><p>Xem ngay trước khi hết hàng.</p><time>Hôm qua</time></div></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rel">
+        <button class="pill-btn lang-btn" id="langBtn" aria-expanded="false" aria-controls="langPanel" aria-label="Ngôn ngữ"><svg class="icon"><use href="#i-globe"/></svg><span id="langCode">VI</span></button>
+        <div class="popover lang-panel" id="langPanel" hidden>
+          <p class="pop-title">Ngôn ngữ</p>
+          <button data-lang="vi" aria-pressed="true"><img class="flag" src="assets/flags/vi.png" alt="" width="24" height="16">Tiếng Việt</button>
+          <button data-lang="en" aria-pressed="false"><img class="flag" src="assets/flags/en.png" alt="" width="24" height="16">English</button>
+          <button data-lang="zh" aria-pressed="false"><img class="flag" src="assets/flags/zh.png" alt="" width="24" height="16">中文</button>
+          <button data-lang="ko" aria-pressed="false"><img class="flag" src="assets/flags/ko.png" alt="" width="24" height="16">한국어</button>
+          <button data-lang="ja" aria-pressed="false"><img class="flag" src="assets/flags/ja.png" alt="" width="24" height="16">日本語</button>
+        </div>
+      </div>
+      <a class="pill-btn hide-sm" href="#chat"><svg class="icon"><use href="#i-chat"/></svg><span data-i18n="chat">Trò chuyện</span></a>
+      <a class="pill-btn hide-md" href="#manage" data-i18n="manage">Quản lý tin</a>
+      <a class="post-btn" href="#post"><svg class="icon"><use href="#i-plus"/></svg><span data-i18n="post">Đăng tin</span></a>
+      <div class="rel">
+        <button class="avatar-btn" id="meBtn" aria-expanded="false" aria-controls="mePanel" aria-label="Tài khoản"><span class="avatar">T</span><svg class="icon sm"><use href="#i-down"/></svg></button>
+        <div class="popover me-panel" id="mePanel" hidden>
+          <div class="me-head"><span class="avatar lg">T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div></div>
+          <p class="pop-label">Tiện ích</p>
+          <a href="#saved"><svg class="icon"><use href="#i-heart"/></svg>Tin đã lưu</a>
+          <a href="#searches"><svg class="icon"><use href="#i-bookmark"/></svg>Tìm kiếm đã lưu</a>
+          <a href="#history"><svg class="icon"><use href="#i-history"/></svg>Lịch sử xem tin</a>
+          <a href="#home" data-soon><svg class="icon"><use href="#i-star"/></svg>Đánh giá từ tôi</a>
+          <p class="pop-label">Khác</p>
+          <a href="#manage"><svg class="icon"><use href="#i-file"/></svg>Quản lý tin đăng</a>
+          <a href="#home" data-soon><svg class="icon"><use href="#i-settings"/></svg>Cài đặt tài khoản</a>
+          <a href="#home" data-soon><svg class="icon"><use href="#i-logout"/></svg>Đăng xuất</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Hero chỉ hiện ở trang chủ -->
+  <div class="hero" id="hero">
+    <!-- Ảnh trường chạy slide làm nền -->
+    <div class="hero-bg" aria-hidden="true"><div class="hero-track" id="heroTrack">
+      <img src="assets/hero/1.jpg" alt=""><img src="assets/hero/2.jpg" alt="" style="object-position:30% 24%"><img src="assets/hero/3.jpg" alt=""><img src="assets/hero/4.jpg" alt="" style="object-position:55% 62%"><img src="assets/hero/5.jpg" alt="" style="object-position:30% 70%"><img src="assets/hero/6.jpg" alt="" style="object-position:50% 51%">
+    </div></div>
+    <div class="hero-dots" id="heroDots" role="group" aria-label="Chọn ảnh nền"></div>
+    <!-- Đồ vật trang trí bay lơ lửng (gợi ý từ hero Chợ Tốt), chỉ để trang trí -->
+    <div class="floaters" aria-hidden="true">
+      <span class="fl f1"><svg class="icon"><use href="#c-book"/></svg></span>
+      <span class="fl f2"><svg class="icon"><use href="#c-laptop"/></svg></span>
+      <span class="fl f3"><svg class="icon"><use href="#c-calc"/></svg></span>
+      <span class="fl f4"><svg class="icon"><use href="#c-headphones"/></svg></span>
+      <span class="fl f5"><svg class="icon"><use href="#c-bike"/></svg></span>
+      <span class="fl f6"><svg class="icon"><use href="#c-armchair"/></svg></span>
+    </div>
+    <h1 data-i18n="heroH">Đồ tốt, gần trường, chốt nhanh!</h1>
+    <p data-i18n="heroP">Mua lại đồ dùng học tập và sinh hoạt từ chính sinh viên STU.</p>
+    <form class="hero-search" role="search" data-search>
+      <svg class="icon"><use href="#i-search"/></svg>
+      <label class="sr-only" for="heroQ">Tìm đồ dùng</label>
+      <input id="heroQ" type="search" name="q" placeholder="Bạn muốn tìm gì?" data-i18n-ph="q" autocomplete="off" aria-controls="suggest" aria-autocomplete="list">
+      <button class="btn primary" data-i18n="search">Tìm kiếm</button>
+      <ul class="suggest" id="suggest" role="listbox" hidden></ul>
+    </form>
+    <div class="recent" id="recent" aria-label="Tìm kiếm gần đây"></div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- ============ 1. TRANG CHỦ MUA SẮM ============ -->
+  <section class="screen" id="v-home" data-title="Mua sắm">
+    <div class="container">
+      <div class="card rail-wrap">
+        <button class="rail-nav prev" id="railPrev" aria-label="Danh mục trước"><svg class="icon"><use href="#i-left"/></svg></button>
+        <nav class="cat-rail" aria-label="Danh mục" id="catRail"></nav>
+        <button class="rail-nav next" id="railNext" aria-label="Danh mục tiếp theo"><svg class="icon"><use href="#i-right"/></svg></button>
+      </div>
+
+      <section class="card feed">
+        <div class="tabs" role="tablist" aria-label="Bảng tin">
+          <button role="tab" aria-selected="true" data-feed="for-you" data-i18n="forYou">Dành cho bạn</button>
+          <button role="tab" aria-selected="false" data-feed="newest" data-i18n="newest">Mới nhất</button>
+        </div>
+        <div class="grid" id="feedGrid"></div>
+        <div class="center"><button class="btn wide" id="moreBtn">Xem thêm</button></div>
+      </section>
+
+      <aside class="card safety">
+        <svg class="icon xl"><use href="#i-shield"/></svg>
+        <div><h2>Trao đổi cẩn thận, dùng đồ lâu hơn</h2><p>Hẹn gặp ở nơi công cộng trong trường, kiểm tra đồ trước khi trả tiền. Không chuyển khoản trước.</p></div>
+        <a class="btn" href="#home" data-soon>Xem hướng dẫn</a>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 2. KẾT QUẢ TÌM KIẾM / DANH MỤC ============ -->
+  <section class="screen" id="v-search" data-title="Kết quả tìm kiếm" hidden>
+    <div class="container">
+      <div class="card">
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span id="crumbCat">Tất cả đồ dùng</span></nav>
+        <div class="results-head">
+          <h1 id="resultTitle">Tất cả đồ dùng</h1>
+          <button class="btn sm" id="saveSearch"><svg class="icon"><use href="#i-bookmark"/></svg>Lưu tìm kiếm</button>
+        </div>
+
+        <div class="filter-bar">
+          <button class="chip dark" id="filterBtn"><svg class="icon"><use href="#i-sliders"/></svg>Lọc</button>
+          <div class="rel">
+            <button class="chip" data-drop="dropCat" aria-expanded="false"><span data-chip-label="cat">Danh mục</span><svg class="icon sm"><use href="#i-down"/></svg></button>
+            <div class="popover drop" id="dropCat" hidden><div class="radio-list" id="catRadios"></div></div>
+          </div>
+          <div class="rel">
+            <button class="chip" data-drop="dropPrice" aria-expanded="false"><span data-chip-label="price">Giá</span><svg class="icon sm"><use href="#i-down"/></svg></button>
+            <div class="popover drop" id="dropPrice" hidden>
+              <p class="pop-title">Khoảng giá (VNĐ)</p>
+              <div class="price-row"><label>Thấp nhất<input type="number" min="0" step="10000" id="minPrice" inputmode="numeric" placeholder="0"></label><label>Cao nhất<input type="number" min="0" step="10000" id="maxPrice" inputmode="numeric" placeholder="Không giới hạn"></label></div>
+              <p class="field-error" id="priceErr" role="alert" hidden>Giá thấp nhất phải nhỏ hơn hoặc bằng giá cao nhất.</p>
+              <div class="quick-prices" id="quickPrices"></div>
+              <div class="pop-actions"><button class="btn" id="priceClear">Xóa</button><button class="btn primary" id="priceApply">Áp dụng</button></div>
+            </div>
+          </div>
+          <div class="rel">
+            <button class="chip" data-drop="dropCond" aria-expanded="false"><span data-chip-label="cond">Tình trạng</span><svg class="icon sm"><use href="#i-down"/></svg></button>
+            <div class="popover drop" id="dropCond" hidden><div class="radio-list" id="condRadios"></div></div>
+          </div>
+          <button class="link-btn" id="clearAll">Xóa lọc</button>
+        </div>
+
+        <div class="cond-pills" id="condPills" aria-label="Tình trạng nhanh"></div>
+      </div>
+
+      <div class="card">
+        <div class="list-toolbar">
+          <p id="resultCount" aria-live="polite"></p>
+          <div class="toolbar-right">
+            <label class="sort">Sắp xếp<select id="sort">
+              <option value="new">Tin mới nhất</option>
+              <option value="asc">Giá thấp đến cao</option>
+              <option value="desc">Giá cao đến thấp</option>
+            </select></label>
+            <div class="seg" role="group" aria-label="Cách hiển thị">
+              <button aria-pressed="true" data-view="list" aria-label="Dạng danh sách"><svg class="icon"><use href="#i-list"/></svg></button>
+              <button aria-pressed="false" data-view="grid" aria-label="Dạng lưới"><svg class="icon"><use href="#i-grid"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="results list" id="results"></div>
+        <div class="empty" id="noResults" hidden>
+          <svg class="icon xl"><use href="#i-search"/></svg>
+          <h2>Không tìm thấy đồ dùng phù hợp</h2>
+          <p>Thử bỏ bớt bộ lọc hoặc dùng từ khóa ngắn hơn.</p>
+          <button class="btn primary" data-clear>Xóa bộ lọc</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. CHI TIẾT TIN ĐĂNG ============ -->
+  <section class="screen" id="v-detail" data-title="Chi tiết tin đăng" hidden>
+    <div class="container narrow">
+      <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><a href="#search" id="dCrumbCat"></a><span>/</span><span id="dCrumbTitle"></span></nav>
+
+      <div class="card detail-top">
+        <div class="gallery">
+          <div class="gallery-main" id="gMain">
+            <button class="g-nav prev" id="gPrev" aria-label="Ảnh trước"><svg class="icon"><use href="#i-left"/></svg></button>
+            <button class="g-nav next" id="gNext" aria-label="Ảnh sau"><svg class="icon"><use href="#i-right"/></svg></button>
+            <span class="g-count" id="gCount"></span>
+          </div>
+          <div class="thumbs" id="gThumbs" aria-label="Danh sách hình ảnh"></div>
+        </div>
+
+        <div class="d-info">
+          <div class="d-title-row"><h1 id="dTitle"></h1><button class="btn sm" id="dSave" aria-pressed="false"><svg class="icon"><use href="#i-heart"/></svg><span>Lưu</span></button></div>
+          <p class="muted" id="dCond"></p>
+          <p class="d-price" id="dPrice"></p>
+          <div class="market" id="market">
+            <div class="mk-head">
+              <span>Khoảng giá thị trường</span>
+              <span class="mk-tip">
+                <button class="icon-btn sm-btn" type="button" aria-label="Cách tính khoảng giá thị trường" aria-describedby="mkNote"><svg class="icon sm"><use href="#i-info"/></svg></button>
+                <span class="mk-tip-box" id="mkNote" role="tooltip"><strong>Khoảng giá thị trường</strong>Giá được ước tính từ giá thị trường, điều chỉnh theo tình trạng món đồ và chỉ mang tính chất tham khảo.</span>
+              </span>
+              <span class="mk-badge" id="mkBadge"></span>
+            </div>
+            <div class="mk-bar" role="img" id="mkBar">
+              <span class="mk-range" id="mkRange"></span>
+              <span class="mk-pin" id="mkPin"><span id="mkPinLabel"></span></span>
+            </div>
+            <div class="mk-labels"><span id="mkLow"></span><span id="mkHigh"></span></div>
+          </div>
+          <p class="d-meta"><svg class="icon"><use href="#i-clock"/></svg><span id="dTime"></span></p>
+          <button class="btn primary block" id="dChat"><svg class="icon"><use href="#i-chat"/></svg>Chat với người bán</button>
+
+          <div class="seller">
+            <span class="avatar" id="sAvatar"></span>
+            <div class="s-name"><strong id="sName"></strong><small><span class="online"></span>Hoạt động 2 giờ trước · Phản hồi 90%</small></div>
+            <div class="s-stat"><strong id="sSold"></strong><small>Đã bán</small></div>
+            <div class="s-stat"><strong id="sRate"></strong><small>Đánh giá</small></div>
+            <a class="btn sm" id="sLink" href="#seller">Xem trang</a>
+          </div>
+
+          <form class="ask" id="askForm">
+            <label class="sr-only" for="askInput">Nhắn hỏi người bán</label>
+            <input id="askInput" placeholder="Nhắn hỏi người bán…" maxlength="300">
+            <button class="btn primary sm"><svg class="icon"><use href="#i-send"/></svg>Gửi</button>
+          </form>
+          <div class="quick-asks" id="quickAsks"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Mô tả chi tiết</h2>
+        <p class="desc" id="dDesc"></p>
+        <h2 class="mt">Thông tin chi tiết</h2>
+        <dl class="specs" id="dSpecs"></dl>
+        <div class="tip"><svg class="icon"><use href="#i-shield"/></svg><p><strong>Mẹo an toàn:</strong> hẹn gặp ở sảnh, thư viện hoặc căn tin của trường; kiểm tra kỹ đồ dùng trước khi thanh toán.</p></div>
+        <button class="link-btn danger" id="reportBtn"><svg class="icon"><use href="#i-flag"/></svg>Báo cáo tin đăng</button>
+      </div>
+
+      <section class="card">
+        <h2>Tin đăng tương tự</h2>
+        <div class="grid five" id="similar"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============ 4. TIN ĐÃ LƯU ============ -->
+  <section class="screen" id="v-saved" data-title="Tin đã lưu" hidden>
+    <div class="container narrow">
+      <div class="card">
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Tin đã lưu</span></nav>
+        <h1>Tin đã lưu <small class="muted" id="savedCount"></small></h1>
+        <div class="results list" id="savedList"></div>
+        <div class="empty" id="savedEmpty" hidden>
+          <svg class="icon xl"><use href="#i-heart"/></svg>
+          <h2>Bạn chưa lưu tin đăng nào</h2>
+          <p>Bấm nút trái tim ở tin đăng để lưu và xem lại sau.</p>
+          <a class="btn primary" href="#home">Bắt đầu tìm kiếm</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- ============ 5. TRÒ CHUYỆN ============ -->
+  <section class="screen" id="v-chat" data-title="Trò chuyện" hidden>
+    <div class="container wide-chat">
+      <div class="card chat">
+        <aside class="chat-side" aria-label="Danh sách cuộc trò chuyện">
+          <h1>Trò chuyện</h1>
+          <label class="chat-find"><svg class="icon sm"><use href="#i-search"/></svg><span class="sr-only">Tìm cuộc trò chuyện</span><input id="chatFind" type="search" placeholder="Tìm theo tên hoặc tin đăng"></label>
+          <div class="pill-row" role="group" aria-label="Lọc trò chuyện">
+            <button class="pill" data-cf="all" aria-pressed="true">Tất cả</button>
+            <button class="pill" data-cf="unread" aria-pressed="false">Chưa đọc</button>
+          </div>
+          <ul class="convos" id="convos"></ul>
+        </aside>
+        <div class="chat-main" id="chatMain">
+          <div class="chat-head">
+            <a class="icon-btn chat-back" href="#chat" aria-label="Quay lại danh sách"><svg class="icon"><use href="#i-left"/></svg></a>
+            <span class="avatar" id="cAvatar"></span>
+            <div class="s-name"><strong id="cName"></strong><small><span class="online"></span>Đang hoạt động</small></div>
+          </div>
+          <a class="chat-item" id="cItem"></a>
+          <div class="msgs" id="msgs" aria-live="polite"></div>
+          <div class="quick-asks chat-quick" id="chatQuick"></div>
+          <form class="ask chat-input" id="chatForm">
+            <label class="sr-only" for="chatInput">Nhập tin nhắn</label>
+            <input id="chatInput" placeholder="Nhập tin nhắn…" maxlength="500" autocomplete="off">
+            <button class="btn primary sm" aria-label="Gửi"><svg class="icon"><use href="#i-send"/></svg></button>
+          </form>
+        </div>
+        <div class="chat-empty" id="chatEmpty">
+          <svg class="icon xl"><use href="#i-chat"/></svg>
+          <p>Chọn một cuộc trò chuyện để bắt đầu.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. ĐĂNG TIN ============ -->
+  <section class="screen" id="v-post" data-title="Đăng tin" hidden>
+    <div class="container narrow post-layout">
+      <aside class="card post-tips">
+        <h2>Đăng tin nhanh, bán được giá</h2>
+        <ul>
+          <li>Ảnh thật, đủ sáng, chụp cả chỗ trầy xước.</li>
+          <li>Tiêu đề ghi rõ tên + đời máy / tên sách.</li>
+          <li>Ghi lý do bán và giá có thương lượng không.</li>
+        </ul>
+        <p class="muted">Tin sẽ được kiểm duyệt trước khi hiển thị.</p>
+      </aside>
+      <form class="card post-form" id="postForm" novalidate>
+        <h1>Đăng tin</h1>
+        <fieldset>
+          <legend>Hình ảnh <span class="req">*</span> <small class="muted">(tối đa 6 ảnh, mỗi ảnh ≤ 5MB)</small></legend>
+          <div class="uploads" id="uploads">
+            <label class="upload-add"><input type="file" id="photoInput" accept="image/*" multiple class="sr-only"><svg class="icon"><use href="#i-image"/></svg><span>Thêm ảnh</span></label>
+          </div>
+          <p class="field-error" data-err="photos" hidden>Cần ít nhất 1 ảnh sản phẩm.</p>
+        </fieldset>
+        <label>Danh mục <span class="req">*</span><select name="cat" id="postCat" required></select></label>
+        <p class="field-error" data-err="cat" hidden>Vui lòng chọn danh mục.</p>
+        <label>Tiêu đề <span class="req">*</span><input name="title" maxlength="80" required placeholder="VD: Giáo trình Giải tích 1 – NXB ĐHQG"></label>
+        <p class="field-error" data-err="title" hidden>Tiêu đề cần từ 10 đến 80 ký tự.</p>
+        <fieldset>
+          <legend>Tình trạng <span class="req">*</span></legend>
+          <div class="radio-row" id="postCond"></div>
+        </fieldset>
+        <div class="price-row two">
+          <label>Giá bán (đ) <span class="req">*</span><input name="price" type="number" min="0" step="1000" inputmode="numeric" required placeholder="0 nếu cho tặng"></label>
+          <label>Mức độ còn (%)<input name="pct" type="number" min="1" max="100" inputmode="numeric" placeholder="VD: 90"></label>
+        </div>
+        <p class="field-error" data-err="price" hidden>Nhập giá bán hợp lệ (từ 0 đ).</p>
+        <label>Mô tả chi tiết <span class="req">*</span><textarea name="desc" rows="5" maxlength="1500" required placeholder="Tình trạng, lý do bán, thời gian có thể gặp…"></textarea></label>
+        <p class="hint"><span id="descCount">0</span>/1500 ký tự</p>
+        <p class="field-error" data-err="desc" hidden>Mô tả cần ít nhất 20 ký tự.</p>
+        <div class="post-actions"><button class="btn" type="button" id="postDraft">Lưu nháp</button><button class="btn primary">Đăng tin</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ 7. QUẢN LÝ TIN ============ -->
+  <section class="screen" id="v-manage" data-title="Quản lý tin" hidden>
+    <div class="container narrow">
+      <div class="card">
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Quản lý tin</span></nav>
+        <div class="me-head flat"><span class="avatar lg">T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div><a class="post-btn push" href="#post"><svg class="icon"><use href="#i-plus"/></svg>Đăng tin</a></div>
+        <div class="tabs scroll" role="tablist" aria-label="Trạng thái tin" id="manageTabs"></div>
+        <div class="results list" id="manageList"></div>
+        <div class="empty" id="manageEmpty" hidden>
+          <svg class="icon xl"><use href="#i-file"/></svg>
+          <h2>Không có tin đăng nào</h2>
+          <p>Bạn hiện tại không có tin đăng nào ở trạng thái này.</p>
+          <a class="btn primary" href="#post">Đăng tin</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 8. TRANG NGƯỜI BÁN ============ -->
+  <section class="screen" id="v-seller" data-title="Trang người bán" hidden>
+    <div class="container narrow">
+      <div class="card seller-card">
+        <span class="avatar xl-av" id="spAvatar"></span>
+        <div class="sp-info">
+          <h1 id="spName"></h1>
+          <p class="muted"><span class="online"></span>Hoạt động 2 giờ trước · Tham gia 09/2024 · Đã xác thực</p>
+          <div class="sp-stats"><div><strong id="spRate"></strong><small>Đánh giá</small></div><div><strong id="spSold"></strong><small>Đã bán</small></div><div><strong>90%</strong><small>Phản hồi chat</small></div></div>
+        </div>
+        <a class="btn primary" id="spChat" href="#chat"><svg class="icon"><use href="#i-chat"/></svg>Chat</a>
+      </div>
+      <div class="card">
+        <div class="tabs" role="tablist" aria-label="Trang người bán">
+          <button role="tab" aria-selected="true" data-sp="items">Đang bán</button>
+          <button role="tab" aria-selected="false" data-sp="reviews">Đánh giá</button>
+        </div>
+        <div class="grid five" id="spItems"></div>
+        <ul class="reviews" id="spReviews" hidden></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9. LỊCH SỬ XEM TIN ============ -->
+  <section class="screen" id="v-history" data-title="Lịch sử xem tin" hidden>
+    <div class="container narrow">
+      <div class="card">
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Lịch sử xem tin</span></nav>
+        <div class="results-head"><h1>Lịch sử xem tin</h1><button class="link-btn" id="clearHistory">Xóa lịch sử</button></div>
+        <div class="results list" id="historyList"></div>
+        <div class="empty" id="historyEmpty" hidden>
+          <svg class="icon xl"><use href="#i-history"/></svg>
+          <h2>Bạn chưa xem tin đăng nào</h2>
+          <p>Những tin bạn đã xem sẽ hiện ở đây để tiện quay lại.</p>
+          <a class="btn primary" href="#home">Bắt đầu tìm kiếm</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 10. TÌM KIẾM ĐÃ LƯU ============ -->
+  <section class="screen" id="v-searches" data-title="Tìm kiếm đã lưu" hidden>
+    <div class="container narrow">
+      <div class="card">
+        <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Tìm kiếm đã lưu</span></nav>
+        <h1>Tìm kiếm đã lưu <small class="muted" id="searchesCount"></small></h1>
+        <ul class="saved-searches" id="searchesList"></ul>
+        <div class="empty" id="searchesEmpty" hidden>
+          <svg class="icon xl"><use href="#i-bookmark"/></svg>
+          <h2>Bạn chưa lưu tìm kiếm nào</h2>
+          <p>Bấm “Lưu tìm kiếm” ở trang kết quả để nhận thông báo khi có tin mới.</p>
+          <a class="btn primary" href="#search">Bắt đầu tìm kiếm</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Hộp thoại Báo cáo tin đăng -->
+<dialog class="modal" id="reportModal" aria-labelledby="rpTitle">
+  <form method="dialog" id="reportForm">
+    <div class="modal-head"><h2 id="rpTitle">Báo cáo tin đăng</h2><button class="icon-btn" value="cancel" aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
+      <fieldset><legend>Tin đăng này có vấn đề gì?</legend><div class="radio-list" id="rpReasons"></div></fieldset>
+      <label>Mô tả thêm (không bắt buộc)<textarea name="note" rows="3" maxlength="500"></textarea></label>
+      <p class="field-error" id="rpErr" role="alert" hidden>Vui lòng chọn một lý do.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" value="cancel">Hủy</button><button class="btn primary" value="send">Gửi báo cáo</button></div>
+  </form>
+</dialog>
+
+<!-- Hộp thoại Lọc đầy đủ -->
+<dialog class="modal" id="filterModal" aria-labelledby="fmTitle">
+  <form method="dialog" id="filterForm">
+    <div class="modal-head"><h2 id="fmTitle">Lọc đồ dùng</h2><button class="icon-btn" value="cancel" aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
+      <label>Danh mục<select name="cat" id="fmCat"></select></label>
+      <fieldset><legend>Khoảng giá (VNĐ)</legend><div class="price-row"><label>Thấp nhất<input type="number" name="min" min="0" step="10000" inputmode="numeric"></label><label>Cao nhất<input type="number" name="max" min="0" step="10000" inputmode="numeric"></label></div></fieldset>
+      <fieldset><legend>Tình trạng</legend><div class="radio-row" id="fmCond"></div></fieldset>
+      <p class="field-error" id="fmErr" role="alert" hidden>Giá thấp nhất phải nhỏ hơn hoặc bằng giá cao nhất.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" type="button" id="fmReset">Đặt lại</button><button class="btn primary" value="apply">Áp dụng bộ lọc</button></div>
+  </form>
+</dialog>
+
+<footer class="footer">
+  <div class="container foot-grid">
+    <div><a class="brand foot-logo" href="#home"><img src="assets/logo.png" alt="STU Marketplace – Saigon Technology University" width="160" height="120"></a><p>Sàn trao đổi đồ dùng cũ dành cho sinh viên STU.</p></div>
+    <div><h3>Mua sắm</h3><a href="#search">Tất cả đồ dùng</a><a href="#search">Tin mới đăng</a><a href="#saved">Tin đã lưu</a><a href="#history">Lịch sử xem tin</a></div>
+    <div><h3>Hỗ trợ</h3><a href="#home" data-soon>Mua bán an toàn</a><a href="#home" data-soon>Câu hỏi thường gặp</a><a href="#home" data-soon>Liên hệ hỗ trợ</a></div>
+    <div><h3>An toàn</h3><p>Hẹn gặp và kiểm tra đồ dùng. Không chuyển tiền trước khi kiểm tra.</p></div>
+  </div>
+  <p class="foot-bottom">Dự án STU Marketplace · Bản demo giao diện, dữ liệu mẫu.</p>
+</footer>
+
+<div class="toast-host" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

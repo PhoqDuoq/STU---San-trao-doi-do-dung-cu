@@ -9,6 +9,7 @@
 
 import { protectedApi } from '@/features/session/client';
 import type { Envelope, Page } from '@/shared/api';
+import type { PriceCheck } from '@/features/listings/Pages';
 import {
   mockCheckText,
   mockClaimReport,
@@ -573,7 +574,15 @@ export async function getMetrics(): Promise<ModeratorMetrics> {
 /**
  * Unified moderatorApi object export conforming to PROJECT.md contracts
  */
+/** Khoảng giá hợp lý (listing-service price-check, đã cache 7 ngày phía server). */
+export async function getPriceCheck(listingId: number): Promise<PriceCheck> {
+  const res = await protectedApi.get<Envelope<PriceCheck>>(`/api/v1/listings/${listingId}/price-check`);
+  if (!res.data.success) throw new Error(res.data.message);
+  return res.data.data;
+}
+
 export const moderatorApi = {
+  getPriceCheck,
   getListings,
   moderateListing,
   getStudentVerifications,

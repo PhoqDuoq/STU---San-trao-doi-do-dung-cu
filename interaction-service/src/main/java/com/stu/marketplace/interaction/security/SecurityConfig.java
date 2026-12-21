@@ -32,6 +32,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/comments/listing/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/favorites/count/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/user/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/conversations/user/*/response-stats").permitAll()
                         .anyRequest().authenticated()
                 );
 
