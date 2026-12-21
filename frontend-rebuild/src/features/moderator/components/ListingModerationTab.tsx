@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle, Eye, Filter, Newspaper, RefreshCw, Search, X } from 'lucide-react';
 import { moderatorApi } from '../moderatorApi';
 import {
@@ -8,6 +9,10 @@ import {
   type ListingModerationItem,
   type ListingStatus,
 } from '../types';
+import type { PriceCheck } from '@/features/listings/Pages';
+
+const millions = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} triệu` : `${Math.round(n / 1e3)} nghìn`;
+const PRICE_CHECK_CONCURRENCY = 4;
 
 export interface ListingModerationTabProps {
   onPreviewImage?: (imageUrl: string, title?: string) => void;
@@ -15,20 +20,24 @@ export interface ListingModerationTabProps {
 }
 
 export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: ListingModerationTabProps) {
+  const { t } = useTranslation();
   const [listings, setListings] = useState<ListingModerationItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<ListingStatus | 'ALL'>('PENDING_REVIEW');
+  const [statusFilter, setStatusFilter] = useState<ListingStatus | 'ALL' | 'ABNORMAL_PRICE'>('PENDING_REVIEW');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [rejectingListing, setRejectingListing] = useState<ListingModerationItem | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectError, setRejectError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Kết quả price-check theo listing.id; null = lỗi/không có dữ liệu. Giữ qua các lần đổi bộ lọc để không gọi lại.
+  const [priceChecks, setPriceChecks] = useState<Record<number, PriceCheck | null>>({});
+  const isHighPrice = (id: number) => !!priceChecks[id]?.available && priceChecks[id]?.verdict === 'HIGH';
 
   const fetchListings = useCallback(async () => {
     setLoading(true);
     try {
       const data = await moderatorApi.getListings({
-        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        status: statusFilter === 'ALL' || statusFilter === 'ABNORMAL_PRICE' ? undefined : statusFilter,
       });
       setListings(data);
     } catch (err) {
@@ -41,6 +50,23 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
   useEffect(() => {
     fetchListings();
   }, [fetchListings]);
+
+  const visibleIds = listings.map((l) => l.id).join(',');
+  useEffect(() => {
+    const queue = visibleIds.split(',').filter(Boolean).map(Number).filter((id) => !(id in priceChecks));
+    if (!queue.length) return;
+    let cancelled = false;
+    const worker = async () => {
+      for (let id = queue.shift(); id !== undefined && !cancelled; id = queue.shift()) {
+        let result: PriceCheck | null = null;
+        try { result = await moderatorApi.getPriceCheck(id); } catch { result = null; }
+        if (!cancelled) setPriceChecks((prev) => ({ ...prev, [id]: result }));
+      }
+    };
+    void Promise.all(Array.from({ length: PRICE_CHECK_CONCURRENCY }, worker));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lại khi danh sách tin hiển thị đổi
+  }, [visibleIds]);
 
   // Modal Escape key handler
   useEffect(() => {
@@ -71,7 +97,9 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
 
   const handleOpenReject = (listing: ListingModerationItem) => {
     setRejectingListing(listing);
-    setRejectReason('');
+    setRejectReason(
+      isHighPrice(listing.id) ? t('moderator.highPriceReason') : ''
+    );
     setRejectError('');
   };
 
@@ -105,7 +133,11 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
 
   // Filter listings by search keyword client-side
   const filteredListings = listings.filter((l) => {
-    if (statusFilter !== 'ALL' && l.status !== statusFilter) return false;
+    if (statusFilter === 'ABNORMAL_PRICE') {
+      if (!isHighPrice(l.id)) return false; // chỉ lọc trên tin đã có kết quả price-check
+    } else if (statusFilter !== 'ALL' && l.status !== statusFilter) {
+      return false;
+    }
     if (searchKeyword.trim()) {
       const q = searchKeyword.trim().toLowerCase();
       return (
@@ -124,9 +156,9 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
       {/* Panel Header */}
       <div className="panel-header">
         <div className="panel-title-area">
-          <h2>Quản lý & Kiểm duyệt tin đăng</h2>
+          <h2>{t('moderator.listingsPanelTitle')}</h2>
           <p>
-            Kiểm tra thông tin chi tiết, hình ảnh sản phẩm, duyệt công khai (PUBLISHED) hoặc từ chối (REJECTED) kèm lý do.
+            {t('moderator.listingsPanelDesc')}
           </p>
         </div>
         <button
@@ -137,7 +169,7 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
           title="Tải lại danh sách tin đăng"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-          <span>{loading ? 'Đang tải...' : 'Làm mới'}</span>
+          <span>{loading ? t('moderator.loading') : t('moderator.refresh')}</span>
         </button>
       </div>
 
@@ -146,19 +178,20 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
         <select
           data-testid="listing-status-filter"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as ListingStatus | 'ALL')}
+          onChange={(e) => setStatusFilter(e.target.value as ListingStatus | 'ALL' | 'ABNORMAL_PRICE')}
           aria-label="Lọc theo trạng thái tin"
         >
-          <option value="PENDING_REVIEW">Chờ duyệt (PENDING_REVIEW)</option>
-          <option value="PUBLISHED">Đang hiển thị (PUBLISHED)</option>
-          <option value="REJECTED">Đã từ chối (REJECTED)</option>
-          <option value="ALL">Tất cả trạng thái</option>
+          <option value="PENDING_REVIEW">{t('moderator.filterPending')}</option>
+          <option value="ABNORMAL_PRICE">{t('moderator.filterAbnormal')}</option>
+          <option value="PUBLISHED">{t('moderator.filterPublished')}</option>
+          <option value="REJECTED">{t('moderator.filterRejected')}</option>
+          <option value="ALL">{t('moderator.filterAll')}</option>
         </select>
 
         <input
           data-testid="listing-search-input"
           type="text"
-          placeholder="Tìm kiếm tin đăng theo tiêu đề, MSSV, tên người bán..."
+          placeholder={t('moderator.searchListingsPlaceholder')}
           value={searchKeyword}
           onChange={(e) => setSearchKeyword(e.target.value)}
           aria-label="Tìm kiếm tin đăng"
@@ -171,7 +204,7 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
           <Newspaper size={36} aria-hidden="true" />
           <h3>Không tìm thấy tin đăng nào</h3>
           <p>
-            Không có tin đăng nào phù hợp với bộ lọc trạng thái "{LISTING_STATUS_LABELS[statusFilter as ListingStatus] || 'Tất cả'}"
+            Không có tin đăng nào phù hợp với bộ lọc trạng thái "{statusFilter === 'ABNORMAL_PRICE' ? t('moderator.filterAbnormal') : LISTING_STATUS_LABELS[statusFilter as ListingStatus] || 'Tất cả'}"
             {searchKeyword ? ` và từ khóa "${searchKeyword}"` : ''}.
           </p>
         </div>
@@ -180,12 +213,12 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
           <table data-testid="listing-table" className="data-table">
             <thead>
               <tr>
-                <th>Ảnh</th>
-                <th>Tiêu đề & Danh mục</th>
-                <th>Người bán</th>
-                <th>Giá bán</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th>{t('moderator.colImage')}</th>
+                <th>{t('moderator.colTitleCategory')}</th>
+                <th>{t('moderator.colSeller')}</th>
+                <th>{t('moderator.colPrice')}</th>
+                <th>{t('moderator.colStatus')}</th>
+                <th>{t('moderator.colActions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -231,17 +264,45 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
 
                     <td>
                       <div>
-                        <strong>{item.sellerName || 'Sinh viên STU'}</strong>
+                        <strong>{item.sellerName || t('moderator.stuStudent')}</strong>
                         <div style={{ fontSize: '12px', color: 'var(--adm-text-muted)' }}>
-                          MSSV: {item.sellerStudentCode || 'Chưa cập nhật'}
+                          MSSV: {item.sellerStudentCode || t('moderator.studentIdNotUpdated')}
                         </div>
                       </div>
                     </td>
 
                     <td>
-                      <strong style={{ color: 'var(--adm-text-primary)' }}>
-                        {item.price.toLocaleString('vi-VN')} ₫
-                      </strong>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                        <strong style={{ color: isHighPrice(item.id) ? '#be123c' : 'var(--adm-text-primary)' }}>
+                          {item.price.toLocaleString('vi-VN')} ₫
+                        </strong>
+                        {isHighPrice(item.id) && (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              color: '#be123c',
+                              background: '#fff1f2',
+                              border: '1px solid #fecdd3',
+                              borderRadius: 999,
+                              padding: '2px 8px',
+                            }}
+                          >
+                            <AlertCircle size={12} aria-hidden="true" />
+                            {t('moderator.highPriceBadge')}
+                          </span>
+                        )}
+                        {item.id in priceChecks && (
+                          <small style={{ fontSize: '11px', color: 'var(--adm-text-muted)' }}>
+                            {priceChecks[item.id]?.available
+                              ? t('moderator.fairRange', { low: millions(priceChecks[item.id]!.fairLow), high: millions(priceChecks[item.id]!.fairHigh), newPrice: millions(priceChecks[item.id]!.newPrice) })
+                              : t('moderator.noPriceData')}
+                          </small>
+                        )}
+                      </div>
                     </td>
 
                     <td>
@@ -256,7 +317,13 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
                             : 'info'
                         }`}
                       >
-                        {LISTING_STATUS_LABELS[item.status] || item.status}
+                        {item.status === 'PENDING_REVIEW'
+                          ? t('moderator.statusPending')
+                          : item.status === 'PUBLISHED'
+                          ? t('moderator.statusPublished')
+                          : item.status === 'REJECTED'
+                          ? t('moderator.statusRejected')
+                          : LISTING_STATUS_LABELS[item.status] || item.status}
                       </span>
                     </td>
 
@@ -273,7 +340,7 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
                               title="Duyệt đăng tin công khai"
                             >
                               <CheckCircle size={14} aria-hidden="true" />
-                              <span>Duyệt tin</span>
+                              <span>{t('moderator.approve')}</span>
                             </button>
 
                             <button
@@ -285,7 +352,7 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
                               title="Từ chối tin đăng vi phạm"
                             >
                               <X size={14} aria-hidden="true" />
-                              <span>Từ chối</span>
+                              <span>{t('moderator.reject')}</span>
                             </button>
                           </>
                         )}
@@ -297,7 +364,7 @@ export function ListingModerationTab({ onPreviewImage, onRefreshMetrics }: Listi
                           title="Xem chi tiết ảnh"
                         >
                           <Eye size={13} aria-hidden="true" />
-                          <span>Xem ảnh</span>
+                          <span>{t('moderator.viewImage')}</span>
                         </button>
                       </div>
                     </td>

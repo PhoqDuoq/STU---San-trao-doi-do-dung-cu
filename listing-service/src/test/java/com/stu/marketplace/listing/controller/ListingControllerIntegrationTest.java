@@ -45,7 +45,7 @@ class ListingControllerIntegrationTest {
             }
         };
 
-        ListingController listingController = new ListingController(listingService);
+        ListingController listingController = new ListingController(listingService, new com.stu.marketplace.listing.service.PriceCheckService("", "http://localhost"));
         CategoryController categoryController = new CategoryController(categoryService);
         mockMvc = MockMvcBuilders.standaloneSetup(listingController, categoryController).build();
     }

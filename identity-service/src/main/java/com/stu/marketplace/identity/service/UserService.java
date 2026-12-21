@@ -19,6 +19,12 @@ public class UserService {
     private final UserRepository userRepository;
     private final AuthService authService;
 
+    /** Tín hiệu "đang online" từ trình duyệt, gọi mỗi phút khi tab đang mở. */
+    @Transactional
+    public void heartbeat(Long userId) {
+        userRepository.touchLastActive(userId, java.time.LocalDateTime.now());
+    }
+
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile(Long userId) {
         User user = userRepository.findById(userId)
@@ -44,6 +50,7 @@ public class UserService {
                 .avatarUrl(user.getAvatarUrl())
                 .verificationStatus(user.getVerificationStatus())
                 .createdAt(user.getCreatedAt())
+                .lastActiveAt(user.getLastActiveAt())
                 .build();
     }
 

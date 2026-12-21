@@ -4,11 +4,13 @@ import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { protectedApi } from '@/features/session/client';
 import { errorText } from '@/shared/api';
 import { ownerApi } from './ownerApi';
+import { useTranslation } from 'react-i18next';
 
 export function VnPayReturnPage() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
-  const [message, setMessage] = useState('Đang xác thực kết quả thanh toán VNPay…');
+  const [message, setMessage] = useState(t('listing.vnpayVerifying'));
   const [listingId, setListingId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -69,22 +71,22 @@ export function VnPayReturnPage() {
         {status === 'loading' && (
           <>
             <Loader2 size={44} className="spin" style={{ color: '#0284c7', margin: '0 auto 16px' }} />
-            <h1>Đang xử lý thanh toán</h1>
+            <h1>{t('listing.vnpayProcessingTitle')}</h1>
             <p style={{ color: '#64748b' }}>{message}</p>
           </>
         )}
         {status === 'success' && (
           <>
             <CheckCircle2 size={48} style={{ color: '#16a34a', margin: '0 auto 16px' }} />
-            <h1>Thanh toán thành công</h1>
+            <h1>{t('listing.vnpaySuccessTitle')}</h1>
             <p style={{ color: '#334155', marginBottom: 24 }}>{message}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link className="button primary" to="/my-listings">
-                Xem Tin của tôi
+                {t('listing.vnpayViewMyListings')}
               </Link>
               {listingId && (
                 <Link className="button" to={`/listings/${listingId}`}>
-                  Xem tin đăng
+                  {t('listing.vnpayViewListing')}
                 </Link>
               )}
             </div>
@@ -93,15 +95,15 @@ export function VnPayReturnPage() {
         {status === 'error' && (
           <>
             <AlertCircle size={48} style={{ color: '#dc2626', margin: '0 auto 16px' }} />
-            <h1>Thanh toán chưa hoàn tất</h1>
+            <h1>{t('listing.vnpayErrorTitle')}</h1>
             <p style={{ color: '#334155', marginBottom: 24 }}>{message}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link className="button primary" to="/my-listings">
-                Quay lại Tin của tôi
+                {t('listing.vnpayBackMyListings')}
               </Link>
               {listingId && (
                 <Link className="button" to={`/listings/${listingId}/edit`}>
-                  Thử thanh toán lại
+                  {t('listing.vnpayRetry')}
                 </Link>
               )}
             </div>

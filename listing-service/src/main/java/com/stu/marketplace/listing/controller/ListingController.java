@@ -4,6 +4,7 @@ import com.stu.marketplace.common.dto.ApiResponse;
 import com.stu.marketplace.listing.dto.*;
 import com.stu.marketplace.listing.security.UserPrincipal;
 import com.stu.marketplace.listing.service.ListingService;
+import com.stu.marketplace.listing.service.PriceCheckService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class ListingController {
 
     private final ListingService listingService;
+    private final PriceCheckService priceCheckService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PagedResponse<ListingResponse>>> searchListings(
@@ -41,6 +43,20 @@ public class ListingController {
 
         ListingDetailResponse response = listingService.getListingById(id, currentUserId, isModerator);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    /** Khoảng giá hợp lý; cùng quyền xem như trang chi tiết tin. */
+    @GetMapping("/{id}/price-check")
+    public ResponseEntity<ApiResponse<PriceCheckResponse>> priceCheck(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        Long currentUserId = userPrincipal != null ? userPrincipal.getId() : null;
+        boolean isModerator = userPrincipal != null && userPrincipal.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_MODERATOR"));
+        ListingDetailResponse listing = listingService.getListingById(id, currentUserId, isModerator);
+        Long categoryId = listing.getCategory() != null ? listing.getCategory().getId() : null;
+        return ResponseEntity.ok(ApiResponse.success(priceCheckService.check(
+                listing.getTitle(), categoryId, listing.getItemCondition(), listing.getConditionPercent(), listing.getPrice())));
     }
 
     @GetMapping("/my-listings")

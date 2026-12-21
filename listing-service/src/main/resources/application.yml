@@ -31,6 +31,10 @@ jwt:
   secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
+serper:
+  # Key nằm trong .env gốc (gitignore), scripts/service_manager.py nạp khi chạy. Trống thì price-check trả available:false.
+  api-key: ${SERPER_API_KEY:}
+
 stu:
   security:
     internal-service-key: ${INTERNAL_SERVICE_KEY:stu-marketplace-internal-secret-key-2026}

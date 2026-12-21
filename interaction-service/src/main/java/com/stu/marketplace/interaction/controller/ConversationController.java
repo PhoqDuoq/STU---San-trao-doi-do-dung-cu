@@ -28,6 +28,11 @@ public class ConversationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
     }
 
+    @GetMapping("/user/{userId}/response-stats")
+    public ResponseEntity<ApiResponse<ResponseStatsResponse>> getResponseStats(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(conversationService.getResponseStats(userId)));
+    }
+
     @GetMapping("/my-conversations")
     public ResponseEntity<ApiResponse<PagedResponse<ConversationResponse>>> getMyConversations(
             @AuthenticationPrincipal UserPrincipal principal,
