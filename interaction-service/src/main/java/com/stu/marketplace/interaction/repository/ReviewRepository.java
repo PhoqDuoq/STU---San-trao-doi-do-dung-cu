@@ -9,23 +9,20 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
-    Optional<Review> findByReviewerIdAndTransactionId(Long reviewerId, Long transactionId);
+    boolean existsByReviewerIdAndConversationId(Long reviewerId, Long conversationId);
 
-    boolean existsByReviewerIdAndTransactionId(Long reviewerId, Long transactionId);
+    List<Review> findByReviewerIdOrderByCreatedAtDesc(Long reviewerId, Pageable pageable);
 
     Page<Review> findByRevieweeIdOrderByCreatedAtDesc(Long revieweeId, Pageable pageable);
 
     List<Review> findByRevieweeId(Long revieweeId);
 
-    List<Review> findByTransactionId(Long transactionId);
+    List<Review> findByConversationId(Long conversationId);
 
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.revieweeId = :revieweeId")
     Double calculateAverageRating(@Param("revieweeId") Long revieweeId);
-
-    long countByRevieweeId(Long revieweeId);
 }

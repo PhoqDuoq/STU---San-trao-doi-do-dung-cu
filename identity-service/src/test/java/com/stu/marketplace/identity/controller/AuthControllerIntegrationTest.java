@@ -1,7 +1,8 @@
 package com.stu.marketplace.identity.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.stu.marketplace.identity.dto.request.RegisterRequest;
+import com.stu.marketplace.identity.dto.request.SignupCompleteRequest;
+import com.stu.marketplace.identity.dto.request.SignupStartRequest;
 import com.stu.marketplace.identity.service.AuthService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -29,17 +31,11 @@ class AuthControllerIntegrationTest {
     private AuthService authService;
 
     @Test
-    @DisplayName("POST /api/v1/auth/register with invalid email should return 400 Bad Request")
-    void testRegister_InvalidEmail_Returns400() throws Exception {
-        RegisterRequest request = RegisterRequest.builder()
-                .email("not-an-email")
-                .password("Password123!")
-                .fullName("Test User")
-                .build();
-
-        mockMvc.perform(post("/api/v1/auth/register")
+    @DisplayName("POST /api/v1/auth/signup/start with a non-school email should return 400 Bad Request")
+    void testSignupStart_NonSchoolEmail_Returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup/start")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(new SignupStartRequest("an@gmail.com"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value(400))
@@ -48,21 +44,29 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/auth/register with blank password should return 400 Bad Request")
-    void testRegister_BlankPassword_Returns400() throws Exception {
-        RegisterRequest request = RegisterRequest.builder()
-                .email("valid@stu.edu.vn")
-                .password("")
-                .fullName("Test User")
-                .build();
-
-        mockMvc.perform(post("/api/v1/auth/register")
+    @DisplayName("POST /api/v1/auth/signup/complete with blank password and bad phone should return 400 Bad Request")
+    void testSignupComplete_Invalid_Returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup/complete")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(new SignupCompleteRequest("token", "123", "", java.time.LocalDate.now().plusDays(1), "123", " "))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.code").value(400))
-                .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.data.password").exists());
+                .andExpect(jsonPath("$.data.password").exists())
+                .andExpect(jsonPath("$.data.phone").exists())
+                .andExpect(jsonPath("$.data.birthDate").exists())
+                .andExpect(jsonPath("$.data.citizenId").exists())
+                .andExpect(jsonPath("$.data.permanentAddress").exists());
+
+        mockMvc.perform(post("/api/v1/auth/signup/complete").contentType(MediaType.APPLICATION_JSON).content("{\"birthDate\":\"abc\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/auth/password with a new password lacking an upper-case letter should return 400 on newPassword")
+    void testChangePassword_WeakPassword_Returns400() throws Exception {
+        mockMvc.perform(put("/api/v1/auth/password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"oldPassword\":\"Old12345\",\"newPassword\":\"abcdef12\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.newPassword").exists());
     }
 }

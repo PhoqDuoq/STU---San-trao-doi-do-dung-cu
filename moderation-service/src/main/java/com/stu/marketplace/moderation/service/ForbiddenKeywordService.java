@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/** Quản lý từ khoá cấm và dò từ khoá trong nội dung (AUTO_REJECT: chặn, FLAG_FOR_REVIEW: đánh dấu để duyệt). */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -131,12 +132,5 @@ public class ForbiddenKeywordService {
     public PagedResponse<KeywordResponse> getAllKeywords(Pageable pageable) {
         Page<ForbiddenKeyword> page = keywordRepository.findAll(pageable);
         return PagedResponse.from(page.map(KeywordResponse::fromEntity));
-    }
-
-    @Transactional(readOnly = true)
-    public List<KeywordResponse> getActiveKeywords() {
-        return keywordRepository.findByIsActiveTrue().stream()
-                .map(KeywordResponse::fromEntity)
-                .toList();
     }
 }

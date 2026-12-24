@@ -10,6 +10,7 @@ import com.stu.marketplace.interaction.entity.Message;
 import com.stu.marketplace.interaction.entity.MessageType;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
 import com.stu.marketplace.interaction.repository.MessageRepository;
+import com.stu.marketplace.interaction.client.IdentityUserClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,15 @@ class MessageServiceTest {
 
     @Mock
     private MessageRepository messageRepository;
+
+    @Mock
+    private IdentityUserClient identityUserClient;
+
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @Mock
+    private ChatFileService chatFileService;
 
     @InjectMocks
     private MessageService messageService;
@@ -84,7 +94,43 @@ class MessageServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getContent()).isEqualTo("Hello, when can we meet?");
         verify(messageRepository).save(any(Message.class));
+        verify(events).publishEvent(new com.stu.marketplace.interaction.realtime.ChatChanged(1L, 10L, 20L));
         verify(conversationRepository).save(sampleConversation);
+        verify(identityUserClient).requireActive(10L, 20L);
+    }
+
+    @Test
+    @DisplayName("sendMessage to a deactivated account is rejected and nothing is saved")
+    void testSendMessage_RecipientGone() {
+        SendMessageRequest request = SendMessageRequest.builder().content("Còn hàng không?").build();
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+        doThrow(new AppException(ErrorCode.FORBIDDEN, "gone")).when(identityUserClient).requireActive(20L, 10L);
+
+        assertThatThrownBy(() -> messageService.sendMessage(20L, 1L, request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        verify(messageRepository, never()).save(any());
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("attachment: strangers can neither store nor download; JSON cannot forge an attachment message")
+    void testAttachment_Access() {
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+        assertThatThrownBy(() -> messageService.sendAttachment(999L, 1L, null)).hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        verifyNoInteractions(chatFileService);
+
+        SendMessageRequest forged = SendMessageRequest.builder().messageType(MessageType.FILE).content("x").build();
+        assertThatThrownBy(() -> messageService.sendMessage(10L, 1L, forged)).hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
+        verify(messageRepository, never()).save(any());
+
+        sampleMessage.setMessageType(MessageType.FILE);
+        sampleMessage.setContent("stored");
+        when(messageRepository.findById(1L)).thenReturn(Optional.of(sampleMessage));
+        assertThatThrownBy(() -> messageService.getAttachment(999L, 1L, 1L)).hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> messageService.getAttachment(10L, 2L, 1L)).hasFieldOrPropertyWithValue("errorCode", ErrorCode.MESSAGE_NOT_FOUND);
+        messageService.getAttachment(20L, 1L, 1L);
+        verify(chatFileService).load("stored");
     }
 
     @Test

@@ -21,6 +21,7 @@ for (const width of [375, 768, 1024, 1280, 1440, 1920]) for (const path of ['/li
   if (path.startsWith('/listings')) { await expect(page.getByRole('heading', { name: listing.title, exact: true })).toBeVisible(); await expect(page.getByText(seller.fullName)).toBeVisible(); }
   if (path.startsWith('/sellers')) { await expect(page.getByText(seller.fullName)).toBeVisible(); await expect(page.getByText('DO_NOT_RENDER')).toHaveCount(0); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); expect(errors).toEqual([]); expect(imageRequests).toEqual([]);
   await page.screenshot({ path: info.outputPath(`${path.split('/')[1]}-${width}-MOCK.png`), fullPage: true });
 });
@@ -42,8 +43,8 @@ test('saved page hydrates IDs, handles unavailable records and removes a favorit
   await page.route('**/api/v1/favorites/check/10', route => route.fulfill({ json: env({ favorited: true }) }));
   await page.route('**/api/v1/favorites/check/999', route => route.fulfill({ json: env({ favorited: true }) }));
   await page.route('**/api/v1/favorites/10', async route => { expect(route.request().method()).toBe('DELETE'); removed = true; await route.fulfill({ json: env(null) }); });
-  await page.goto('/favorites'); await expect(page.getByText(listing.title, { exact: true })).toBeVisible(); await expect(page.getByText('Tin #999 chưa xem được')).toBeVisible();
-  await page.getByRole('button', { name: `Bỏ lưu ${listing.title}`, exact: true }).click(); await expect(page.getByText('Bạn chưa lưu tin nào')).toBeVisible();
+  await page.goto('/favorites'); await expect(page.getByText(listing.title, { exact: true })).toBeVisible(); await expect(page.getByText('Tin #999 không còn hiển thị')).toBeVisible();
+  await page.getByRole('button', { name: `Bỏ lưu ${listing.title}`, exact: true }).click(); await expect(page.getByText('Bạn chưa lưu tin đăng nào')).toBeVisible();
 });
 for (const status of [401, 403, 404, 500]) test(`detail HTTP ${status} and retry without losing public navigation`, async ({ page }) => {
   let failed = true; await page.route('**/api/v1/listings/10', route => failed ? route.fulfill({ status, json: { success: false, message: 'Test error' } }) : route.fulfill({ json: env(listing) }));
@@ -64,16 +65,17 @@ for (const width of [375, 768, 1024, 1280, 1440, 1920]) test(`authenticated favo
   await page.route(/\/api\/v1\/listings\/\d+$/, route => route.fulfill({ json: env({ ...listing, id: Number(route.request().url().split('/').at(-1)) }) }));
   await page.route('**/api/v1/favorites/check/*', route => route.fulfill({ json: env({ favorited: true }) }));
   await page.route('**/api/v1/favorites/my-favorites?**', route => route.fulfill({ json: env({ content: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, listingId: i + 10, userId: 8, createdAt: '2026-11-16' })), page: 0, size: 12, totalElements: 12, totalPages: 1, last: true }) }));
-  await page.setViewportSize({ width, height: 960 }); await page.goto('/favorites'); await expect(page.getByTestId('product-card')).toHaveCount(12);
+  await page.setViewportSize({ width, height: 960 }); await page.goto('/favorites'); await expect(page.getByRole('article')).toHaveCount(12);
   await expect(page.locator('.save-button:disabled')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 test('favorites error retries, logout clears private state and preserves public pages', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('accessToken', 'valid'); localStorage.setItem('refreshToken', 'refresh'); }); let fail = true;
   await page.route('**/api/v1/favorites/my-favorites?**', route => fail ? route.fulfill({ status: 500, json: { success: false } }) : route.fulfill({ json: env({ content: [], page: 0, size: 12, totalElements: 0, totalPages: 0, last: true }) }));
   await page.route('**/api/v1/auth/logout', route => route.fulfill({ json: env(null) }));
-  await page.goto('/favorites'); await expect(page.getByRole('alert')).toContainText('Chưa tải được tin đã lưu'); fail = false; await page.getByRole('button', { name: 'Thử lại', exact: true }).click(); await expect(page.getByText('Bạn chưa lưu tin nào')).toBeVisible();
+  await page.goto('/favorites'); await expect(page.getByRole('alert')).toContainText('Chưa tải được tin đã lưu'); fail = false; await page.getByRole('button', { name: 'Thử lại', exact: true }).click(); await expect(page.getByText('Bạn chưa lưu tin đăng nào')).toBeVisible();
   await page.getByRole('button', { name: 'Tài khoản', exact: true }).click(); await page.getByRole('link', { name: 'Tài khoản của tôi', exact: true }).click(); await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click(); await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible(); expect(await page.evaluate(() => localStorage.getItem('accessToken'))).toBeNull();
   await page.getByRole('link', { name: 'STU Marketplace — Trang chủ' }).click(); await expect(page.getByRole('searchbox')).toBeVisible();
 });

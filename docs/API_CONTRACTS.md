@@ -62,23 +62,25 @@ Trường hợp Bean Validation thất bại (HTTP 400):
 ## 2. Identity Service Endpoints (`/api/v1/auth/**`, `/api/v1/users/**`, `/api/v1/students/**`)
 
 ### 2.1 Đăng ký tài khoản sinh viên
-- **Endpoint**: `POST /api/v1/auth/register`
-- **Quyền hạn**: Public
-- **Request Body**:
+- **Bước 1**: `POST /api/v1/auth/signup/start` (Public), body `{"email": "dh52001234@student.stu.edu.vn"}`: gửi liên kết xác nhận tới email trường.
+- **Bước 2**: `POST /api/v1/auth/signup/complete` (Public). Họ tên và mã số sinh viên lấy từ danh sách sinh viên, không nhận từ client.
   ```json
   {
-    "email": "sinhvien@stu.edu.vn",
-    "password": "Password123!",
-    "fullName": "Nguyen Van A",
-    "studentCode": "DH52001234",
-    "phone": "0901234567"
+    "token": "token_trong_lien_ket",
+    "phone": "0901234567",
+    "birthDate": "2004-05-06",
+    "citizenId": "079204001234",
+    "permanentAddress": "180 Cao Lỗ, Quận 8, TP.HCM",
+    "password": "matkhau123"
   }
   ```
-- **Validation Rules**:
-  - `email`: Not blank, đúng định dạng email, khuyến nghị đuôi `@stu.edu.vn`.
-  - `password`: Tối thiểu 8 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.
-  - `studentCode`: Không trùng lặp, độ dài tối đa 20 ký tự.
-- **Response**: HTTP 200 OK trả về `AuthResponse` chứa access token, refresh token và profile user.
+- **Validation Rules** (mọi trường bắt buộc):
+  - `phone`: bắt đầu bằng 0 hoặc +84, tiếp theo là 9–10 chữ số.
+  - `birthDate`: `YYYY-MM-DD`, trước hôm nay.
+  - `citizenId`: đúng 12 chữ số.
+  - `permanentAddress`: tối đa 500 ký tự.
+  - `password`: 6–50 ký tự.
+- **Response**: `AuthResponse` chứa access token, refresh token và profile user. `citizenId`, `birthDate`, `permanentAddress` chỉ có trong API danh sách tài khoản và chỉ quản trị viên thấy.
 
 ### 2.2 Đăng nhập hệ thống
 - **Endpoint**: `POST /api/v1/auth/login`
@@ -171,7 +173,7 @@ Trường hợp Bean Validation thất bại (HTTP 400):
     "price": 45000,
     "itemCondition": "USED",
     "conditionPercent": 90,
-    "submitForReview": true,
+    "submitForReview": false,
     "images": [
       {
         "storageKey": "uploads/listings/giai_tich_1.jpg",
@@ -182,7 +184,7 @@ Trường hợp Bean Validation thất bại (HTTP 400):
   }
   ```
 - **Business Rule**:
-  - Nếu `submitForReview = true`: Tin đăng khởi tạo ở trạng thái `PENDING_REVIEW` và tạo bản ghi lịch sử trạng thái.
+  - Nếu `submitForReview = true`: Trả 402 (mã 2008) vì tin mới chưa trả phí. Lưu nháp, trả phí VNPAY rồi gọi `submit-review`.
   - Nếu `submitForReview = false`: Khởi tạo ở trạng thái `DRAFT`.
   - Tuyệt đối không cho phép người bán tự đặt trực tiếp trạng thái `PUBLISHED`.
 

@@ -31,6 +31,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/billing/packages/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/billing/payments/callback").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/billing/internal/**").permitAll() // controller tự kiểm khoá nội bộ
                         .anyRequest().authenticated()
                 );
 

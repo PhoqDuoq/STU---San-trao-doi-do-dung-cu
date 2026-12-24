@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reviews", uniqueConstraints = {
-    @UniqueConstraint(name = "uk_reviewer_transaction", columnNames = {"reviewer_id", "transaction_id"})
+    @UniqueConstraint(name = "uk_reviewer_conversation", columnNames = {"reviewer_id", "conversation_id"})
 }, indexes = {
     @Index(name = "idx_reviews_reviewee", columnList = "reviewee_id")
 })
@@ -29,8 +29,9 @@ public class Review {
     @Column(name = "reviewee_id", nullable = false)
     private Long revieweeId;
 
-    @Column(name = "transaction_id", nullable = false)
-    private Long transactionId;
+    /** Cuộc trò chuyện đã hoàn tất đóng vai giao dịch. */
+    @Column(name = "conversation_id", nullable = false)
+    private Long conversationId;
 
     @Column(name = "rating", nullable = false)
     private Integer rating;

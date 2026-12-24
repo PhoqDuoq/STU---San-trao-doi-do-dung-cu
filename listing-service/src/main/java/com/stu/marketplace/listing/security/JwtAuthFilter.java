@@ -18,6 +18,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * Xác thực mỗi request bằng JWT của người dùng, hoặc bằng X-Internal-Service-Key khi service khác gọi nội bộ
+ * (gateway luôn gỡ header này khỏi request từ bên ngoài).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -25,7 +29,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtTokenValidator tokenValidator;
 
-    @Value("${stu.security.internal-service-key:stu-marketplace-internal-secret-key-2026}")
+    @Value("${stu.security.internal-service-key}")
     private String internalServiceKey;
 
     @Override

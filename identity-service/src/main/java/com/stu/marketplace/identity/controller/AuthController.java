@@ -5,7 +5,9 @@ import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.identity.dto.request.*;
 import com.stu.marketplace.identity.dto.response.AuthResponse;
+import com.stu.marketplace.identity.dto.response.SignupProfileResponse;
 import com.stu.marketplace.identity.dto.response.UserProfileResponse;
+import com.stu.marketplace.identity.security.JwtAuthenticationFilter;
 import com.stu.marketplace.identity.security.UserPrincipal;
 import com.stu.marketplace.identity.service.AuthService;
 import com.stu.marketplace.identity.service.UserService;
@@ -26,13 +28,30 @@ public class AuthController {
     private final AuthService authService;
     private final UserService userService;
 
-    @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(
-            @Valid @RequestBody RegisterRequest request,
+    @PostMapping("/signup/start")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> startSignup(
+            @Valid @RequestBody SignupStartRequest request,
             @RequestHeader(value = "Origin", required = false) String origin) {
-        AuthResponse response = authService.register(request, origin);
+        Map<String, Object> result = authService.startSignup(request.getEmail(), origin);
+        return ResponseEntity.ok(ApiResponse.success(String.valueOf(result.get("message")), result));
+    }
+
+    @GetMapping("/signup/profile")
+    public ResponseEntity<ApiResponse<SignupProfileResponse>> signupProfile(@RequestParam String token) {
+        return ResponseEntity.ok(ApiResponse.success(authService.signupProfile(token)));
+    }
+
+    @PostMapping("/signup/complete")
+    public ResponseEntity<ApiResponse<AuthResponse>> completeSignup(@Valid @RequestBody SignupCompleteRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("User registered successfully", response));
+                .body(ApiResponse.success("User registered successfully", authService.completeSignup(request)));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<AuthResponse>> google(
+            @Valid @RequestBody GoogleLoginRequest request,
+            @RequestHeader(value = "Origin", required = false) String origin) {
+        return ResponseEntity.ok(ApiResponse.success("Google sign-in processed", authService.googleLogin(request.getIdToken(), origin)));
     }
 
     @PostMapping("/login")
@@ -48,9 +67,11 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestAttribute(value = JwtAuthenticationFilter.SESSION_ATTRIBUTE, required = false) String sessionId) {
         if (userPrincipal != null) {
-            authService.logout(userPrincipal.getId());
+            authService.logout(userPrincipal.getId(), sessionId);
         }
         return ResponseEntity.ok(ApiResponse.success("Logout successful", null));
     }
@@ -111,11 +132,12 @@ public class AuthController {
     @PutMapping("/password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @RequestAttribute(value = JwtAuthenticationFilter.SESSION_ATTRIBUTE, required = false) String sessionId,
             @Valid @RequestBody com.stu.marketplace.identity.dto.request.ChangePasswordRequest request) {
         if (userPrincipal == null) {
             throw new AppException(ErrorCode.UNAUTHORIZED);
         }
-        authService.changePassword(userPrincipal.getId(), request);
-        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công", null));
+        authService.changePassword(userPrincipal.getId(), sessionId, request);
+        return ResponseEntity.ok(ApiResponse.success("Đã đổi mật khẩu. Các thiết bị khác sẽ phải đăng nhập lại.", null));
     }
 }

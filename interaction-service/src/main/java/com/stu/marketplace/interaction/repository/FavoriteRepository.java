@@ -15,8 +15,6 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 
     boolean existsByUserIdAndListingId(Long userId, Long listingId);
 
-    void deleteByUserIdAndListingId(Long userId, Long listingId);
-
     Page<Favorite> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     long countByListingId(Long listingId);

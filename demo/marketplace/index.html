@@ -41,6 +41,13 @@
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.24A9 9 0 0 1 12 4c6.4 0 10 7 10 7a17 17 0 0 1-2.16 3.19M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
   <!-- icon danh mục -->
   <symbol id="c-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
@@ -104,17 +111,17 @@
       <a class="pill-btn hide-md" href="#manage" data-i18n="manage">Quản lý tin</a>
       <a class="post-btn" href="#post"><svg class="icon"><use href="#i-plus"/></svg><span data-i18n="post">Đăng tin</span></a>
       <div class="rel">
-        <button class="avatar-btn" id="meBtn" aria-expanded="false" aria-controls="mePanel" aria-label="Tài khoản"><span class="avatar">T</span><svg class="icon sm"><use href="#i-down"/></svg></button>
+        <button class="avatar-btn" id="meBtn" aria-expanded="false" aria-controls="mePanel" aria-label="Tài khoản"><span class="avatar" data-me>T</span><svg class="icon sm"><use href="#i-down"/></svg></button>
         <div class="popover me-panel" id="mePanel" hidden>
-          <div class="me-head"><span class="avatar lg">T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div></div>
+          <div class="me-head"><span class="avatar lg" data-me>T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div></div>
           <p class="pop-label">Tiện ích</p>
           <a href="#saved"><svg class="icon"><use href="#i-heart"/></svg>Tin đã lưu</a>
           <a href="#searches"><svg class="icon"><use href="#i-bookmark"/></svg>Tìm kiếm đã lưu</a>
           <a href="#history"><svg class="icon"><use href="#i-history"/></svg>Lịch sử xem tin</a>
-          <a href="#home" data-soon><svg class="icon"><use href="#i-star"/></svg>Đánh giá từ tôi</a>
+          <a href="#reviews"><svg class="icon"><use href="#i-star"/></svg>Đánh giá từ tôi</a>
           <p class="pop-label">Khác</p>
           <a href="#manage"><svg class="icon"><use href="#i-file"/></svg>Quản lý tin đăng</a>
-          <a href="#home" data-soon><svg class="icon"><use href="#i-settings"/></svg>Cài đặt tài khoản</a>
+          <a href="#settings?tab=account"><svg class="icon"><use href="#i-settings"/></svg>Cài đặt tài khoản</a>
           <a href="#home" data-soon><svg class="icon"><use href="#i-logout"/></svg>Đăng xuất</a>
         </div>
       </div>
@@ -409,7 +416,7 @@
     <div class="container narrow">
       <div class="card">
         <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Quản lý tin</span></nav>
-        <div class="me-head flat"><span class="avatar lg">T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div><a class="post-btn push" href="#post"><svg class="icon"><use href="#i-plus"/></svg>Đăng tin</a></div>
+        <div class="me-head flat"><span class="avatar lg" data-me>T</span><div><strong>Nguyễn Minh Triết</strong><small>Sinh viên STU · đã xác thực</small></div><a class="post-btn push" href="#post"><svg class="icon"><use href="#i-plus"/></svg>Đăng tin</a></div>
         <div class="tabs scroll" role="tablist" aria-label="Trạng thái tin" id="manageTabs"></div>
         <div class="results list" id="manageList"></div>
         <div class="empty" id="manageEmpty" hidden>
@@ -462,6 +469,132 @@
     </div>
   </section>
 
+  <!-- ============ 9b. ĐÁNH GIÁ TỪ TÔI ============ -->
+  <section class="screen" id="v-reviews" data-title="Đánh giá từ tôi" hidden>
+    <div class="container narrow">
+      <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><span>Đánh giá từ tôi</span></nav>
+      <div class="card seller-card rv-profile">
+        <span class="avatar xl-av" data-me>T</span>
+        <div class="sp-info">
+          <h1>Nguyễn Minh Triết</h1>
+          <p class="rv-score"><strong>4.7</strong><svg class="icon sm star"><use href="#i-star"/></svg><span class="muted">(3 đánh giá nhận được)</span></p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="rv-head"><h2 id="rvTitle"></h2><button class="link-btn rv-switch" id="rvSwitch" type="button"></button></div>
+        <div class="tabs half" id="rvTabs" data-on="seller" role="tablist" aria-label="Đánh giá theo vai trò">
+          <button role="tab" aria-selected="true" aria-controls="rvList" data-rv="seller"></button>
+          <button role="tab" aria-selected="false" aria-controls="rvList" data-rv="buyer"></button>
+        </div>
+        <ul class="rv-list" id="rvList" role="tabpanel"></ul>
+        <div class="empty" id="rvEmpty" hidden>
+          <svg class="icon xl"><use href="#i-star"/></svg>
+          <h2>Bạn chưa có đánh giá nào</h2>
+          <p>Hãy trao đổi đồ dùng trên STU Marketplace và đánh giá để xây dựng cộng đồng chất lượng hơn nhé!</p>
+          <a class="btn primary" href="#search">Khám phá đồ dùng</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 9c. CÀI ĐẶT TÀI KHOẢN ============ -->
+  <section class="screen" id="v-settings" data-title="Cài đặt tài khoản" hidden>
+    <div class="container narrow">
+      <nav class="crumbs" aria-label="Đường dẫn"><a href="#home">Trang chủ</a><span>/</span><a href="#seller?name=Nguyễn%20Minh%20Triết">Trang cá nhân</a><span>/</span><span id="stCrumb">Cài đặt tài khoản</span></nav>
+      <div class="st-layout">
+        <aside class="card st-nav">
+          <h2>Thiết lập hồ sơ</h2>
+          <a href="#settings?tab=profile" data-st="profile"><svg class="icon"><use href="#i-user"/></svg>Cá nhân, trang người bán</a>
+          <a href="#settings?tab=account" data-st="account"><svg class="icon"><use href="#i-lock"/></svg>Cài đặt tài khoản</a>
+          <a href="#settings?tab=logins" data-st="logins"><svg class="icon"><use href="#i-clock"/></svg>Lịch sử đăng nhập</a>
+        </aside>
+
+        <div class="st-main">
+          <!-- Cá nhân -->
+          <form class="card post-form st-panel" id="stProfile" data-panel="profile" novalidate>
+            <h1>Hồ sơ cá nhân</h1>
+            <fieldset class="st-avatar">
+              <legend class="sr-only">Ảnh đại diện</legend>
+              <label class="st-av-pick" title="Đổi ảnh đại diện">
+                <span class="avatar st-av" id="stAv">T</span>
+                <span class="st-av-cam" aria-hidden="true"><svg class="icon"><use href="#i-camera"/></svg></span>
+                <input type="file" id="stAvInput" accept="image/jpeg,image/png,image/webp" class="sr-only" aria-describedby="stAvHint">
+                <span class="sr-only">Chọn ảnh đại diện</span>
+              </label>
+              <div>
+                <strong>Ảnh đại diện</strong>
+                <p class="muted" id="stAvHint">JPG, PNG hoặc WebP, tối đa 2MB. Ảnh vuông sẽ hiển thị đẹp nhất.</p>
+                <div class="st-av-actions"><label class="btn sm" for="stAvInput">Tải ảnh lên</label><button type="button" class="link-btn" id="stAvRemove" hidden>Xoá ảnh</button></div>
+                <p class="field-error" data-err="avatar" hidden></p>
+              </div>
+            </fieldset>
+            <label>Họ và tên <span class="req">*</span><input name="name" maxlength="50" required value="Nguyễn Minh Triết" autocomplete="name"></label>
+            <p class="field-error" data-err="name" hidden>Họ và tên cần từ 2 đến 50 ký tự.</p>
+            <label>Số điện thoại<input name="phone" type="tel" inputmode="tel" placeholder="VD: 0901 234 567" autocomplete="tel"></label>
+            <p class="field-error" data-err="phone" hidden>Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.</p>
+            <label>Khoa<select name="faculty"><option>Công nghệ Thông tin</option><option>Điện – Điện tử</option><option>Cơ khí</option><option>Quản trị Kinh doanh</option><option>Kỹ thuật Công trình</option><option>Thiết kế Công nghiệp</option></select></label>
+            <label>Giới thiệu về trang<textarea name="bio" rows="3" maxlength="300" placeholder="VD: Sinh viên năm 3, thường giao dịch ở thư viện cơ sở 1."></textarea></label>
+            <p class="hint"><span id="stBioCount">0</span>/60 từ</p>
+            <p class="field-error" data-err="bio" hidden>Giới thiệu tối đa 60 từ.</p>
+            <label>Tên gợi nhớ<input name="slug" maxlength="30" placeholder="ten-goi-nho" autocomplete="off"></label>
+            <p class="st-url">stu-marketplace.edu.vn/u/<strong id="stSlug">ten-goi-nho</strong><br><span class="muted">Sau khi đổi, tên gợi nhớ không thể đổi lại trong 60 ngày.</span></p>
+            <p class="field-error" data-err="slug" hidden>Chỉ dùng chữ thường không dấu, số và dấu gạch ngang (3–30 ký tự).</p>
+
+            <h2 class="st-sub">Thông tin bảo mật</h2>
+            <p class="muted st-lead">Chỉ bạn mới thấy và chỉnh sửa được những thông tin này.</p>
+            <div class="st-readonly"><label>Email sinh viên<input value="triet.nm@student.stu.edu.vn" readonly></label><a href="#home" data-soon>Thay đổi</a></div>
+            <div class="st-readonly"><label>Mã số sinh viên<input value="DH52100123" readonly></label><span class="badge-ok"><svg class="icon sm"><use href="#i-check"/></svg>Đã xác minh</span></div>
+            <div class="post-actions"><button class="btn" type="reset">Hoàn tác</button><button class="btn primary st-save"><svg class="icon sm" aria-hidden="true"><use href="#i-check"/></svg><span>Lưu thay đổi</span></button></div>
+          </form>
+
+          <!-- Cài đặt tài khoản -->
+          <div class="st-panel" data-panel="account">
+            <form class="card post-form" id="stPass" novalidate>
+              <h1>Thay đổi mật khẩu</h1>
+              <p class="st-alert" id="stPhoneAlert"><svg class="icon"><use href="#i-alert"/></svg><span>Hãy thêm số điện thoại ở mục <a href="#settings?tab=profile">Cá nhân</a> để khôi phục tài khoản khi quên mật khẩu.</span></p>
+              <label>Mật khẩu hiện tại <span class="req">*</span><span class="pw"><input name="cur" type="password" required autocomplete="current-password"><button type="button" class="icon-btn" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button></span></label>
+              <label>Mật khẩu mới <span class="req">*</span><span class="pw"><input name="next" type="password" required maxlength="32" autocomplete="new-password" aria-describedby="stRules"><button type="button" class="icon-btn" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button></span></label>
+              <div class="st-meter" id="stMeter" data-n="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <ul class="st-rules" id="stRules" aria-live="polite">
+                <li data-rule="len"><svg class="icon"><use href="#i-check"/></svg>Từ 8 đến 32 ký tự</li>
+                <li data-rule="upper"><svg class="icon"><use href="#i-check"/></svg>Ít nhất 1 chữ IN HOA</li>
+                <li data-rule="lower"><svg class="icon"><use href="#i-check"/></svg>Ít nhất 1 chữ thường</li>
+                <li data-rule="digit"><svg class="icon"><use href="#i-check"/></svg>Ít nhất 1 chữ số</li>
+              </ul>
+              <label>Xác nhận mật khẩu mới <span class="req">*</span><span class="pw"><input name="again" type="password" required maxlength="32" autocomplete="new-password"><button type="button" class="icon-btn" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button></span></label>
+              <p class="field-error" data-err="again" hidden>Mật khẩu xác nhận chưa khớp.</p>
+              <div><button class="btn primary" id="stPassBtn" disabled>Đổi mật khẩu</button></div>
+            </form>
+            <div class="card st-toggle">
+              <div><h2 id="stCallLbl">Liên lạc qua số điện thoại</h2><p class="muted">Cho phép người mua thấy và gọi số điện thoại của bạn.</p></div>
+              <input type="checkbox" class="switch" role="switch" id="stCall" aria-labelledby="stCallLbl">
+            </div>
+            <div class="card st-toggle">
+              <div><h2 id="stMailLbl">Thông báo qua email</h2><p class="muted">Gửi email khi có tin nhắn mới hoặc tin đã lưu giảm giá.</p></div>
+              <input type="checkbox" class="switch" role="switch" id="stMail" aria-labelledby="stMailLbl" checked>
+            </div>
+            <div class="card">
+              <h2>Kết nối tài khoản</h2>
+              <p class="muted st-lead">Chỉ dùng để đăng nhập nhanh. Người dùng khác không thấy thông tin này.</p>
+              <div class="st-social" id="stSocial"></div>
+            </div>
+            <div class="card st-danger">
+              <div><h2>Xoá tài khoản</h2></div>
+              <button class="btn danger-btn" type="button" id="stDelOpen">Xoá tài khoản</button>
+            </div>
+          </div>
+
+          <!-- Lịch sử đăng nhập -->
+          <div class="card st-panel" data-panel="logins">
+            <div class="rv-head"><h1>Lịch sử đăng nhập</h1><button class="btn sm" type="button" id="stOutAll">Đăng xuất thiết bị khác</button></div>
+            <p class="muted st-lead">Thấy thiết bị lạ? Hãy đăng xuất thiết bị đó và đổi mật khẩu ngay.</p>
+            <ul class="st-logins" id="stLogins"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 10. TÌM KIẾM ĐÃ LƯU ============ -->
   <section class="screen" id="v-searches" data-title="Tìm kiếm đã lưu" hidden>
     <div class="container narrow">
@@ -490,6 +623,37 @@
       <p class="field-error" id="rpErr" role="alert" hidden>Vui lòng chọn một lý do.</p>
     </div>
     <div class="modal-foot"><button class="btn" value="cancel">Hủy</button><button class="btn primary" value="send">Gửi báo cáo</button></div>
+  </form>
+</dialog>
+
+<!-- Hộp thoại Xoá tài khoản -->
+<dialog class="modal st-del" id="delModal" aria-labelledby="delTitle" aria-describedby="delLead">
+  <form method="dialog" id="delForm" novalidate>
+    <div class="modal-head"><h2 id="delTitle">Xoá tài khoản?</h2><button class="icon-btn" value="cancel" aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body post-form">
+      <p class="st-del-lead" id="delLead"><svg class="icon"><use href="#i-alert"/></svg><span>Tài khoản sẽ không thể khôi phục sau khi xoá.</span></p>
+      <label>Mật khẩu hiện tại <span class="req">*</span><span class="pw"><input name="pw" type="password" required autocomplete="current-password"><button type="button" class="icon-btn" data-eye aria-label="Hiện mật khẩu" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button></span></label>
+    </div>
+    <div class="modal-foot"><button class="btn" value="cancel">Quay lại</button><button class="btn st-del-btn" value="send" id="delBtn" disabled>Đồng ý</button></div>
+  </form>
+</dialog>
+
+<!-- Hộp thoại Đánh giá -->
+<dialog class="modal" id="rateModal" aria-labelledby="rateTitle">
+  <form method="dialog" id="rateForm">
+    <div class="modal-head"><h2 id="rateTitle">Đánh giá</h2><button class="icon-btn" value="cancel" aria-label="Đóng"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
+      <div class="rv-item flat" id="rateItem"></div>
+      <fieldset>
+        <legend>Bạn thấy giao dịch này thế nào?</legend>
+        <div class="star-pick" id="ratePick"></div>
+        <p class="star-word" id="rateWord" aria-live="polite">Chọn số sao</p>
+      </fieldset>
+      <div class="pill-row" id="rateTags" role="group" aria-label="Gợi ý nhận xét"></div>
+      <label>Nhận xét (không bắt buộc)<textarea name="note" rows="3" maxlength="500" placeholder="Chia sẻ trải nghiệm của bạn để giúp các bạn sinh viên khác…"></textarea></label>
+      <p class="field-error" id="rateErr" role="alert" hidden>Vui lòng chọn số sao.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" value="cancel">Để sau</button><button class="btn primary" value="send">Gửi đánh giá</button></div>
   </form>
 </dialog>
 

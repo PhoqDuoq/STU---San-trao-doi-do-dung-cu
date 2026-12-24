@@ -556,6 +556,241 @@ function renderSearches() {
 }
 $('#searchesList').addEventListener('click', (e) => { const b = e.target.closest('[data-rs]'); if (b) { SEARCHES.splice(+b.dataset.rs, 1); renderSearches(); } });
 
+/* ---------- Đánh giá từ tôi ---------- */
+// role: vai trò của người kia ('seller' = tôi mua của họ, 'buyer' = họ mua của tôi); stars 0 = chờ đánh giá.
+const MYREVIEWS = [
+  { role: 'seller', who: 'Minh Anh', itemId: 1, when: '2 ngày trước', stars: 0 },
+  { role: 'seller', who: 'Thu Trang', itemId: 3, when: '5 ngày trước', stars: 0 },
+  { role: 'buyer', who: 'Hoàng Long', itemId: 4, when: 'hôm qua', stars: 0 },
+  { role: 'seller', who: 'Quốc Bảo', itemId: 2, when: '2 tuần trước', stars: 5, note: 'Laptop đúng mô tả, bạn bán nhiệt tình, hẹn gặp đúng giờ ở thư viện.' },
+  { role: 'buyer', who: 'Ngọc Hân', itemId: 6, when: '3 tuần trước', stars: 4, note: 'Bạn mua dễ thương, trả đúng giá đã thỏa thuận.' },
+];
+const STAR_WORDS = ['Chọn số sao', 'Rất tệ', 'Chưa tốt', 'Bình thường', 'Tốt', 'Tuyệt vời'];
+const RATE_TAGS = ['Đúng mô tả', 'Đúng hẹn', 'Thân thiện', 'Giá hợp lý', 'Phản hồi nhanh'];
+let rvDone = false, rvRole = 'seller', rvCurrent = null, rvFresh = null, rvLastCounts = '';
+const rvStars = (n) => `<span class="stars" aria-label="${n} trên 5 sao">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+// Chạy lại một animation CSS trên phần tử (gỡ class, ép reflow, gắn lại).
+const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+function renderReviews() {
+  const count = (done) => MYREVIEWS.filter((r) => !!r.stars === done).length;
+  $('#rvTabs').dataset.on = rvRole;
+  const inMode = MYREVIEWS.filter((r) => !!r.stars === rvDone);
+  $('#rvTitle').textContent = `${rvDone ? 'Đã đánh giá' : 'Chờ đánh giá'} (${count(rvDone)})`;
+  $('#rvSwitch').textContent = `${rvDone ? 'Chờ đánh giá' : 'Đã đánh giá'} (${count(!rvDone)})`;
+  $$('[data-rv]').forEach((b) => {
+    b.textContent = `${b.dataset.rv === 'seller' ? 'Người bán' : 'Người mua'} (${inMode.filter((r) => r.role === b.dataset.rv).length})`;
+    b.setAttribute('aria-selected', b.dataset.rv === rvRole);
+  });
+  const list = inMode.filter((r) => r.role === rvRole);
+  $('#rvList').innerHTML = list.map((r, i) => {
+    const it = ITEMS[r.itemId - 1];
+    const meta = `${r.role === 'seller' ? 'Người bán' : 'Người mua'}: <strong>${esc(r.who)}</strong> · ${r.stars ? 'Đánh giá' : 'Giao dịch'} ${r.when}`;
+    return `<li class="rv-item${r === rvFresh ? ' fresh' : ''}" style="--i:${i}">
+      <a class="rv-ph" href="#detail?id=${it.id}" aria-label="Xem ${esc(it.title)}">${photo(it)}</a>
+      <div class="rv-body"><a class="p-title" href="#detail?id=${it.id}">${esc(it.title)}</a><small>${meta}</small>
+        ${r.stars ? `<p class="rv-given">${rvStars(r.stars)}</p>${r.note ? `<p class="rv-note">${esc(r.note)}</p>` : ''}` : `<strong class="p-price">${money(it.price)}</strong>`}</div>
+      ${r.stars ? '' : `<button class="btn primary sm" data-rate="${MYREVIEWS.indexOf(r)}">Đánh giá</button>`}
+    </li>`;
+  }).join('');
+  $('#rvEmpty').hidden = !!list.length;
+  if (!list.length) replay($('#rvEmpty'), 'in');
+  const counts = `${count(false)}/${count(true)}`;
+  if (rvLastCounts && counts !== rvLastCounts) { replay($('#rvTitle'), 'bump'); replay($('#rvSwitch'), 'bump'); }
+  rvLastCounts = counts;
+  if (list.includes(rvFresh)) rvFresh = null; // tô sáng một lần, khi dòng vừa đánh giá thực sự hiện ra
+}
+$('#rvSwitch').addEventListener('click', () => { rvDone = !rvDone; renderReviews(); });
+$$('[data-rv]').forEach((b) => b.addEventListener('click', () => { rvRole = b.dataset.rv; renderReviews(); }));
+
+const rateForm = $('#rateForm');
+// Thứ tự 5→1 để CSS (row-reverse + ~) tô sáng các sao bên trái sao đang rê/chọn.
+$('#ratePick').innerHTML = [5, 4, 3, 2, 1].map((n) => `<input type="radio" name="stars" id="star${n}" value="${n}" class="sr-only"><label for="star${n}" title="${STAR_WORDS[n]}"><svg class="icon"><use href="#i-star"/></svg><span class="sr-only">${n} sao – ${STAR_WORDS[n]}</span></label>`).join('');
+$('#rateTags').innerHTML = RATE_TAGS.map((t) => `<button type="button" class="pill" aria-pressed="false">${t}</button>`).join('');
+rateForm.addEventListener('change', (e) => { if (e.target.name === 'stars') { $('#rateWord').textContent = STAR_WORDS[+e.target.value]; $('#rateErr').hidden = true; } });
+$('#rateTags').addEventListener('click', (e) => {
+  const b = e.target.closest('.pill'); if (!b) return;
+  b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  // Gợi ý đứng đầu ô nhận xét; phần người dùng tự gõ được giữ lại phía sau.
+  const tags = $$('#rateTags .pill[aria-pressed="true"]').map((x) => x.textContent);
+  const free = rateForm.note.value.split('. ').filter((s) => !RATE_TAGS.includes(s)).join('. ');
+  rateForm.note.value = [...tags, free].filter(Boolean).join('. ');
+});
+$('#rvList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rate]'); if (!b) return;
+  rvCurrent = MYREVIEWS[+b.dataset.rate];
+  const it = ITEMS[rvCurrent.itemId - 1];
+  rateForm.reset(); $('#rateErr').hidden = true; $('#rateWord').textContent = STAR_WORDS[0];
+  $$('#rateTags .pill').forEach((x) => x.setAttribute('aria-pressed', false));
+  $('#rateTitle').textContent = `Đánh giá ${rvCurrent.role === 'seller' ? 'người bán' : 'người mua'} ${rvCurrent.who}`;
+  $('#rateItem').innerHTML = `<span class="rv-ph">${photo(it)}</span><div class="rv-body"><span class="p-title">${esc(it.title)}</span><strong class="p-price">${money(it.price)}</strong></div>`;
+  $('#rateModal').showModal();
+});
+rateForm.addEventListener('submit', (e) => {
+  if (e.submitter?.value !== 'send') return;
+  if (!rateForm.stars.value) { e.preventDefault(); $('#rateErr').hidden = false; $('#star5').focus(); return; }
+  Object.assign(rvCurrent, { stars: +rateForm.stars.value, note: rateForm.note.value.trim(), when: 'vừa xong' });
+  rvFresh = rvCurrent;
+  // Dòng trượt ra rồi mới vẽ lại; không có animation (reduced motion) thì vẽ ngay.
+  const row = $(`[data-rate="${MYREVIEWS.indexOf(rvCurrent)}"]`)?.closest('.rv-item');
+  const leaving = row && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (leaving) { row.classList.add('leaving'); setTimeout(renderReviews, 320); } else renderReviews();
+  toast(`Cảm ơn bạn đã đánh giá ${rvCurrent.who}!`);
+});
+
+/* ---------- Cài đặt tài khoản ---------- */
+const ST_TITLES = { profile: 'Cá nhân, trang người bán', account: 'Cài đặt tài khoản', logins: 'Lịch sử đăng nhập' };
+const LOGINS = [
+  { device: 'Chrome · Windows', place: 'TP. Hồ Chí Minh', when: 'Đang hoạt động', me: true },
+  { device: 'Safari · iPhone', place: 'TP. Hồ Chí Minh', when: '2 giờ trước' },
+  { device: 'Edge · Windows', place: 'Thư viện STU', when: '3 ngày trước' },
+  { device: 'Chrome · Android', place: 'Bình Dương', when: '2 tuần trước' },
+];
+const SOCIAL = [
+  { name: 'Google', linked: true, color: '#ea4335' },
+  { name: 'Facebook', linked: false, color: '#1877f2' },
+];
+const PW_RULES = { len: (v) => v.length >= 8 && v.length <= 32, upper: (v) => /[A-Z]/.test(v), lower: (v) => /[a-z]/.test(v), digit: (v) => /\d/.test(v) };
+const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
+console.assert(SLUG_RE.test('minh-triet') && !SLUG_RE.test('Minh Triết') && !SLUG_RE.test('-ab') && !SLUG_RE.test('ab'), 'SLUG_RE');
+console.assert(Object.values(PW_RULES).every((f) => f('Abcdef12')) && !PW_RULES.upper('abcdef12'), 'PW_RULES');
+
+function moveStPill() {
+  const a = $('.st-nav [aria-current]'), nav = $('.st-nav'); if (!a) return;
+  nav.style.setProperty('--px', a.offsetLeft + 'px'); nav.style.setProperty('--py', a.offsetTop + 'px');
+  nav.style.setProperty('--pw', a.offsetWidth + 'px'); nav.style.setProperty('--ph', a.offsetHeight + 'px');
+  if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' }); // hàng tab ngang trên điện thoại
+}
+addEventListener('resize', () => current === 'settings' && moveStPill());
+function renderSettings(tab) {
+  if (!ST_TITLES[tab]) tab = 'account';
+  $$('[data-st]').forEach((a) => (a.dataset.st === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const wasTab = $('.st-panel:not([hidden])')?.dataset.panel;
+  $$('.st-panel').forEach((p) => (p.hidden = p.dataset.panel !== tab));
+  if (wasTab !== tab) $$(`.st-panel[data-panel="${tab}"] > *`).forEach((el, i) => { el.style.setProperty('--i', i); replay(el, 'st-in'); });
+  requestAnimationFrame(moveStPill);
+  $('#stCrumb').textContent = ST_TITLES[tab];
+  $('#stPhoneAlert').hidden = !!$('#stProfile').phone.value.trim();
+  $('#stSocial').innerHTML = SOCIAL.map((s, i) => `<div class="st-link"><span class="st-logo" style="background:${s.color}" aria-hidden="true">${s.name[0]}</span><span>${s.linked ? `Đã liên kết ${s.name}` : s.name}</span><button class="link-btn" type="button" data-social="${i}">${s.linked ? 'Hủy liên kết' : 'Liên kết'}</button></div>`).join('');
+  $('#stLogins').innerHTML = LOGINS.map((l, i) => `<li style="--i:${i}"><span class="st-dev"><svg class="icon"><use href="#${/iPhone|Android/.test(l.device) ? 'c-phone' : 'i-monitor'}"/></svg></span>
+    <div><strong>${l.device}</strong>${l.me ? ' <span class="badge-ok">Thiết bị này</span>' : ''}<small class="muted">${l.place} · ${l.when}</small></div>
+    ${l.me ? '' : `<button class="btn sm" type="button" data-out="${i}">Đăng xuất</button>`}</li>`).join('');
+  $('#stOutAll').hidden = LOGINS.length < 2;
+}
+
+// Hồ sơ
+const stProfile = $('#stProfile');
+const stShowErr = (form, key, bad) => { form.querySelector(`[data-err="${key}"]`).hidden = !bad; const f = form[key]; if (f) f.setAttribute('aria-invalid', bad); return bad; };
+stProfile.addEventListener('input', (e) => {
+  if (e.target.name === 'bio') $('#stBioCount').textContent = words(e.target.value);
+  if (e.target.name === 'slug') $('#stSlug').textContent = e.target.value || 'ten-goi-nho';
+});
+stProfile.addEventListener('reset', () => setTimeout(() => { avError(''); if (avDraft !== avSaved) setAvDraft(avSaved); $('#stBioCount').textContent = 0; $('#stSlug').textContent = 'ten-goi-nho'; $$('[data-err]', stProfile).forEach((x) => (x.hidden = true)); $$('[aria-invalid]', stProfile).forEach((x) => x.removeAttribute('aria-invalid')); }));
+stProfile.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = Object.fromEntries(new FormData(stProfile));
+  const bad = [
+    stShowErr(stProfile, 'name', v.name.trim().length < 2),
+    stShowErr(stProfile, 'phone', !!v.phone.trim() && !/^0\d{9}$/.test(v.phone.replace(/\s/g, ''))),
+    stShowErr(stProfile, 'bio', words(v.bio) > 60),
+    stShowErr(stProfile, 'slug', !!v.slug && !SLUG_RE.test(v.slug)),
+  ];
+  const first = ['name', 'phone', 'bio', 'slug'][bad.indexOf(true)];
+  if (first) { $$('[aria-invalid="true"]', stProfile).forEach((x) => replay(x, 'shake')); stProfile[first].focus(); return; }
+  $('#stPhoneAlert').hidden = !!v.phone.trim();
+  const sv = $('.st-save'); sv.lastChild.textContent = 'Đã lưu'; replay(sv, 'done');
+  clearTimeout(sv.t); sv.t = setTimeout(() => { sv.classList.remove('done'); sv.lastChild.textContent = 'Lưu thay đổi'; }, 1800);
+  avSaved = avDraft; $$('[data-me]').forEach((el) => { paintAv(el, avSaved); replay(el, 'pop'); });
+  toast('Đã lưu hồ sơ.');
+});
+
+
+// Ảnh đại diện: xem trước ngay, chỉ áp vào header/menu khi bấm "Lưu thay đổi".
+const AV_TYPES = ['image/jpeg', 'image/png', 'image/webp'], AV_MAX = 2 * 1024 * 1024;
+let avSaved = '', avDraft = '';
+const paintAv = (el, url) => { el.classList.toggle('has-img', !!url); el.style.backgroundImage = url ? `url("${url}")` : ''; };
+const avError = (msg) => { const e = $('[data-err="avatar"]'); e.textContent = msg; e.hidden = !msg; };
+function setAvDraft(url) {
+  avDraft = url; paintAv($('#stAv'), url); $('#stAvRemove').hidden = !url;
+  replay($('#stAv'), 'pop');
+}
+$('#stAvInput').addEventListener('change', (e) => {
+  const file = e.target.files[0]; e.target.value = ''; // cho phép chọn lại cùng một file
+  if (!file) return;
+  if (!AV_TYPES.includes(file.type)) return avError('Chỉ nhận ảnh JPG, PNG hoặc WebP.');
+  if (file.size > AV_MAX) return avError('Ảnh vượt quá 2MB, hãy chọn ảnh nhỏ hơn.');
+  avError('');
+  const r = new FileReader();
+  r.onload = () => setAvDraft(r.result);
+  r.readAsDataURL(file);
+});
+$('#stAvRemove').addEventListener('click', () => { setAvDraft(''); $('#stAvInput').focus(); });
+
+// Mật khẩu
+const stPass = $('#stPass');
+const passOk = () => {
+  const v = stPass.next.value;
+  const rules = Object.entries(PW_RULES).map(([k, f]) => { const ok = f(v); $(`[data-rule="${k}"]`).classList.toggle('ok', ok); return ok; });
+  $('#stMeter').dataset.n = v ? rules.filter(Boolean).length : 0;
+  const match = !stPass.again.value || stPass.again.value === v;
+  stShowErr(stPass, 'again', !match);
+  return rules.every(Boolean) && match && !!stPass.again.value && !!stPass.cur.value;
+};
+stPass.addEventListener('input', () => { $('#stPassBtn').disabled = !passOk(); });
+$$('[data-eye]').forEach((b) => b.addEventListener('click', () => {
+  const inp = b.previousElementSibling, show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  b.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+}));
+stPass.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!passOk()) return;
+  stPass.reset(); $('#stPassBtn').disabled = true; $$('.st-rules li').forEach((li) => li.classList.remove('ok'));
+  toast('Đã đổi mật khẩu. Các thiết bị khác sẽ phải đăng nhập lại.');
+});
+
+// Xoá tài khoản
+const delForm = $('#delForm');
+$('#stDelOpen').addEventListener('click', () => { delForm.reset(); $('#delBtn').disabled = true; $('#delModal').showModal(); });
+delForm.addEventListener('input', () => { $('#delBtn').disabled = !delForm.pw.value; });
+delForm.addEventListener('submit', (e) => {
+  if (e.submitter?.value !== 'send') return;
+  e.preventDefault();
+  if (!delForm.pw.value) return;
+  // shortcut: demo không có server, chỉ mô phỏng; bản thật gọi DELETE /api/v1/users/me (chuyển sang ngừng hoạt động, không xoá dữ liệu).
+  $('#delBtn').classList.add('busy'); $('#delBtn').textContent = 'Đang xoá…';
+  setTimeout(() => {
+    $('#delModal').close(); $('#delBtn').classList.remove('busy'); $('#delBtn').textContent = 'Đồng ý';
+    document.body.classList.add('bye'); location.hash = 'home';
+    toast('Tài khoản đã ngừng hoạt động. Cảm ơn bạn đã dùng STU Marketplace!');
+    setTimeout(() => document.body.classList.remove('bye'), 900);
+  }, 900);
+});
+
+// Công tắc, liên kết, phiên đăng nhập
+$('#stCall').addEventListener('change', (e) => {
+  if (e.target.checked && !stProfile.phone.value.trim()) { e.target.checked = false; toast('Hãy thêm số điện thoại trước.'); return; }
+  replay(e.target.closest('.card'), 'flash');
+  toast(e.target.checked ? 'Người mua sẽ thấy số điện thoại của bạn.' : 'Đã ẩn số điện thoại.');
+});
+$('#stMail').addEventListener('change', (e) => replay(e.target.closest('.card'), 'flash') || toast(e.target.checked ? 'Đã bật thông báo qua email.' : 'Đã tắt thông báo qua email.'));
+$('#stSocial').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-social]'); if (!b) return;
+  const s = SOCIAL[+b.dataset.social]; s.linked = !s.linked;
+  renderSettings('account');
+  toast(s.linked ? `Đã liên kết ${s.name}.` : `Đã hủy liên kết ${s.name}.`);
+});
+$('#stLogins').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-out]'); if (!b) return;
+  const li = b.closest('li'); li.classList.add('leaving');
+  setTimeout(() => { LOGINS.splice(+b.dataset.out, 1); renderSettings('logins'); toast('Đã đăng xuất thiết bị.'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320);
+});
+$('#stOutAll').addEventListener('click', () => {
+  LOGINS.splice(0, LOGINS.length, ...LOGINS.filter((l) => l.me));
+  renderSettings('logins'); toast('Đã đăng xuất mọi thiết bị khác.');
+});
+
 /* ---------- Báo cáo tin ---------- */
 const rf = $('#reportForm');
 $('#rpReasons').innerHTML = ['Hàng giả, hàng cấm', 'Thông tin sai sự thật', 'Lừa đảo, yêu cầu chuyển tiền trước', 'Tin trùng lặp / spam', 'Lý do khác'].map((r) => `<label><input type="radio" name="reason" value="${r}">${r}</label>`).join('');
@@ -610,6 +845,7 @@ function toggleSave(id) {
   if (current === 'manage') renderManage();
   if (current === 'seller') renderSeller(p.get('name'));
   if (current === 'history') renderHistory();
+  if (current === 'reviews') renderReviews();
   if (current === 'searches') renderSearches();
   toast(on ? 'Đã lưu tin. Xem lại trong “Tin đã lưu”.' : 'Đã bỏ lưu tin.');
 }
@@ -651,6 +887,8 @@ function route() {
   if (current === 'manage') renderManage();
   if (current === 'seller') renderSeller(p.get('name'));
   if (current === 'history') renderHistory();
+  if (current === 'reviews') renderReviews();
+  if (current === 'settings') renderSettings(p.get('tab'));
   if (current === 'searches') renderSearches();
   document.title = `${current === 'detail' ? dItem.title : screen.dataset.title} · STU Marketplace (demo)`;
   $('#main').focus({ preventScroll: true });

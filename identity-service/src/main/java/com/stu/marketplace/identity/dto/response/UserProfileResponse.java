@@ -4,6 +4,7 @@ import com.stu.marketplace.identity.entity.AccountStatus;
 import com.stu.marketplace.identity.entity.VerificationStatus;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -19,11 +20,17 @@ public class UserProfileResponse {
     private String fullName;
     private String phone;
     private String avatarUrl;
+    private String faculty;
+    private String bio;
+    private String handle;
+    private LocalDateTime handleChangedAt;
+    private boolean showPhone;
     private String citizenId;
-    private java.time.LocalDate birthDate;
+    private LocalDate birthDate;
     private String permanentAddress;
     private VerificationStatus verificationStatus;
     private AccountStatus accountStatus;
+    private LocalDateTime lockedUntil;
     private LocalDateTime verifiedAt;
     private LocalDateTime createdAt;
     private Set<String> roles;

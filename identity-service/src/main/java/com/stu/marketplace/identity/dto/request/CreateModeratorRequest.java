@@ -2,8 +2,13 @@ package com.stu.marketplace.identity.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
+
+import java.time.LocalDate;
 
 @Data
 @NoArgsConstructor
@@ -23,13 +28,19 @@ public class CreateModeratorRequest {
     @Size(min = 8, max = 32, message = "Mật khẩu phải từ 8 đến 32 ký tự")
     private String password;
 
+    @NotNull(message = "Nhập số điện thoại.")
+    @Pattern(regexp = "^(0|\\+84)[0-9]{9,10}$", message = "Số điện thoại bắt đầu bằng 0 hoặc +84, tiếp theo là 9–10 chữ số.")
     private String phone;
 
-    @NotBlank(message = "Số CCCD không được để trống")
+    @NotNull(message = "Chọn ngày sinh.")
+    @Past(message = "Ngày sinh phải trước hôm nay.")
+    private LocalDate birthDate;
+
+    @NotNull(message = "Nhập số CCCD.")
+    @Pattern(regexp = "^[0-9]{12}$", message = "CCCD gồm đúng 12 chữ số.")
     private String citizenId;
 
-    private String birthDate; // Format YYYY-MM-DD
-
-    @NotBlank(message = "Hộ khẩu thường trú không được để trống")
+    @NotBlank(message = "Nhập địa chỉ thường trú.")
+    @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự.")
     private String permanentAddress;
 }

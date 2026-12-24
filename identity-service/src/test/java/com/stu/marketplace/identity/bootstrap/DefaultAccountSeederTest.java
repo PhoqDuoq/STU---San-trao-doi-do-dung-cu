@@ -3,6 +3,7 @@ package com.stu.marketplace.identity.bootstrap;
 import com.stu.marketplace.identity.entity.Role;
 import com.stu.marketplace.identity.entity.User;
 import com.stu.marketplace.identity.repository.RoleRepository;
+import com.stu.marketplace.identity.repository.StudentDirectoryRepository;
 import com.stu.marketplace.identity.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ class DefaultAccountSeederTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private StudentDirectoryRepository studentDirectoryRepository;
 
     @InjectMocks
     private DefaultAccountSeeder defaultAccountSeeder;

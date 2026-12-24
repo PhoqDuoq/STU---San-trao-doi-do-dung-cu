@@ -1,6 +1,8 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { publicApi, type Envelope } from '@/shared/api';
-export interface SessionUser { id: number; fullName: string; email?: string; roles: string[]; verificationStatus: string; accountStatus: string }
+export interface SessionUser { id: number; fullName: string; email?: string; avatarUrl?: string | null; roles: string[]; verificationStatus: string; accountStatus: string }
+/** Mã lỗi ACCOUNT_DEACTIVATED của server: chủ tài khoản tự ngừng hoạt động (khác khoá vì vi phạm). */
+export const ACCOUNT_DEACTIVATED = 1016;
 export interface AuthResult {
   accessToken: string;
   refreshToken: string;
@@ -9,6 +11,8 @@ export interface AuthResult {
   expiresIn: number;
   verificationEmailSent?: boolean;
   verificationMessage?: string;
+  /** Đăng nhập Google khi chưa có tài khoản: không có token, chỉ báo email đã được gửi liên kết đăng ký. */
+  signupEmail?: string;
 }
 // Generation changes on login/logout or credentials replaced by another tab.
 let generation = 0;

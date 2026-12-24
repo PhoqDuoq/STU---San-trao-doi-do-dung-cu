@@ -1,4 +1,4 @@
-﻿server:
+server:
   port: 8081
 
 spring:
@@ -9,6 +9,11 @@ spring:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+  servlet:
+    multipart:
+      # Ảnh đại diện tối đa 2MB; vượt quá thì GlobalExceptionHandler trả 400 "Ảnh vượt quá 2MB."
+      max-file-size: 2MB
+      max-request-size: 3MB
   datasource:
     # Dedicated database: stu_identity_db on WampServer MySQL (Port 3306)
     # Architectural Invariant: Strict database isolation. No cross-database FKs or joins.
@@ -33,7 +38,25 @@ spring:
 
 jwt:
   secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  # 15 phút: tài khoản bị khoá/ngừng hoạt động mất quyền nhanh vì làm mới token sẽ bị từ chối.
+  expiration-ms: ${JWT_EXPIRATION_MS:900000}
+
+stu:
+  avatar:
+    dir: ${AVATAR_DIR:uploads/avatars}
+  security:
+    # Không có giá trị mặc định: thiếu INTERNAL_SERVICE_KEY (đặt trong .env, trùng giữa các service) thì service không khởi động.
+    # (gateway mở /api/v1/listings/** ra ngoài, key này là lớp bảo vệ duy nhất của endpoint nội bộ hide-all).
+    internal-service-key: ${INTERNAL_SERVICE_KEY}
+
+listing:
+  service:
+    url: ${LISTING_SERVICE_URL:http://localhost:8082}
+
+app:
+  google:
+    # OAuth Client ID (Web) từ Google Cloud Console; để trống thì tắt đăng nhập Google.
+    client-id: ${GOOGLE_CLIENT_ID:}
 
 management:
   endpoints:

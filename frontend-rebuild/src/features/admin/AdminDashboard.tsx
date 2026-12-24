@@ -1,70 +1,79 @@
-import { useEffect, useRef, useState } from 'react';
+// Trang /admin: chọn mục trên thanh bên (?tab=...) rồi hiện panel tương ứng trong thư mục panels/.
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronsLeft,
   ChevronsRight,
   ExternalLink,
+  FileText,
   FolderTree,
   Globe,
   History,
   LayoutDashboard,
-  LogOut,
-  Menu,
+  Palette,
   ReceiptText,
   RefreshCw,
+  Rocket,
   Settings,
   ShieldCheck,
   Store,
+  Trash2,
   UserRound,
   Users,
 } from 'lucide-react';
 import { useSession } from '@/features/session/Session';
-import { clearSession, protectedApi, sessionGeneration } from '@/features/session/client';
-import { LanguageSwitcher } from '@/shared/LanguageSwitcher';
 import { LanguageSettingsPanel } from './LanguageSettingsPanel';
 import { OverviewPanel } from './panels/OverviewPanel';
 import { UsersPanel } from './panels/UsersPanel';
+import { StaffPanel } from './panels/StaffPanel';
+import { ListingsPanel } from './panels/ListingsPanel';
 import { CategoriesPanel } from './panels/CategoriesPanel';
+import { PackagesPanel } from './panels/PackagesPanel';
 import { AuditLogsPanel } from './panels/AuditLogsPanel';
+import { CleanupPanel } from './panels/CleanupPanel';
 import { BillingPanel } from './panels/BillingPanel';
+import { AppearancePanel } from './panels/AppearancePanel';
+import { QuickSearch } from './QuickSearch';
+import { SECTIONS, useAdminPrefs } from './adminPrefs';
 import type { AdminSectionKey } from './panels/types';
-import { Avatar, Btn, ToastProvider } from './adminUi';
+import { parseRange } from './panels/status';
+import { Btn, ToastProvider } from './adminUi';
+import { AdmGate, AdmShell } from './AdmShell';
 import { useAdminData } from './useAdminData';
-import '@fontsource/fira-sans/vietnamese-400.css';
-import '@fontsource/fira-sans/vietnamese-500.css';
-import '@fontsource/fira-sans/vietnamese-600.css';
-import '@fontsource/fira-sans/vietnamese-700.css';
-import '@fontsource/fira-sans/latin-400.css';
-import '@fontsource/fira-sans/latin-500.css';
-import '@fontsource/fira-sans/latin-600.css';
-import '@fontsource/fira-sans/latin-700.css';
-import '@fontsource/fira-code/latin-400.css';
-import '@fontsource/fira-code/latin-500.css';
 import './admin.css';
 
-const SECTIONS: AdminSectionKey[] = ['overview', 'users', 'categories', 'audit-logs', 'billing', 'languages'];
 const COLLAPSE_KEY = 'stu_admin_sidebar_collapsed';
 
 function isAdminRole(roles: unknown): boolean {
-  return Array.isArray(roles) && roles.some((r) => r === 'ADMIN' || r === 'ROLE_ADMIN');
+  return Array.isArray(roles) && roles.some(r => r === 'ADMIN' || r === 'ROLE_ADMIN');
 }
 
 export function AdminDashboardPage() {
   const { t } = useTranslation();
   const session = useSession();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') as AdminSectionKey | null;
-  const active: AdminSectionKey = tab && SECTIONS.includes(tab) ? tab : 'overview';
-
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; }
-  });
-  const [accountOpen, setAccountOpen] = useState(false);
-  const accountRef = useRef<HTMLDivElement>(null);
-  const admin = useAdminData();
   const allowed = session.status === 'authenticated' && isAdminRole(session.user?.roles);
+  // Chỉ admin mới tải/lưu tuỳ biến; người khác không gọi API nào ở đây.
+  const {
+    prefs,
+    update: updatePrefs,
+    reset: resetPrefs,
+    syncFailed,
+  } = useAdminPrefs(allowed ? session.user?.id : undefined);
+  const tab = params.get('tab') as AdminSectionKey | null;
+  // Không có ?tab= thì mở trang mở đầu admin tự chọn; mục đã ẩn vẫn vào được bằng đường dẫn.
+  const active: AdminSectionKey = tab && SECTIONS.includes(tab) ? tab : prefs.home;
+
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  // Số liệu thống kê lần đầu lấy theo khoảng ngày đang có trên URL của Tổng quan.
+  const admin = useAdminData(active === 'overview' ? parseRange(params.get('days')) : 14);
 
   useEffect(() => {
     if (allowed) void admin.reload();
@@ -72,204 +81,144 @@ export function AdminDashboardPage() {
   }, [allowed]);
 
   useEffect(() => {
-    try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
   }, [collapsed]);
 
-  useEffect(() => {
-    if (!accountOpen && !mobileOpen) return;
-    const onOutside = (e: PointerEvent) => {
-      if (accountOpen && !accountRef.current?.contains(e.target as Node)) setAccountOpen(false);
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setAccountOpen(false); setMobileOpen(false); }
-    };
-    document.addEventListener('pointerdown', onOutside);
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.removeEventListener('pointerdown', onOutside);
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [accountOpen, mobileOpen]);
-
-  const navigate = (key: AdminSectionKey) => {
-    setParams(key === 'overview' ? {} : { tab: key });
-    setMobileOpen(false);
+  const navigate = (key: AdminSectionKey, filters: Record<string, string> = {}) => {
+    setParams(key === prefs.home && !Object.keys(filters).length ? {} : { tab: key, ...filters });
     window.scrollTo({ top: 0 });
   };
 
-  const handleLogout = async () => {
-    setAccountOpen(false);
-    const origin = sessionGeneration();
-    try { await protectedApi.post('/api/v1/auth/logout'); } catch { /* ignore */ } finally {
-      clearSession(origin);
-      window.location.href = '/login';
-    }
-  };
-
-  if (session.status === 'loading') {
-    return <div className="adm-gate" role="status"><span className="adm-spinner" />{t('adminUI.loading')}</div>;
-  }
-
   if (!allowed) {
-    const guest = session.status !== 'authenticated';
     return (
-      <div className="adm-gate">
-        <div className="adm-gate-card" role="alert">
-          <span className="adm-gate-icon"><ShieldCheck size={28} aria-hidden="true" /></span>
-          <h1>{t('adminUI.accessDeniedTitle')}</h1>
-          <p>{t('adminUI.accessDeniedGuest')}</p>
-          <div className="adm-gate-actions">
-            {guest && <Link className="adm-btn adm-btn-primary" to="/login?redirect=%2Fadmin">{t('adminUI.loginToContinue')}</Link>}
-            <Link className="adm-btn adm-btn-secondary" to="/">{t('adminUI.backHome')}</Link>
-          </div>
-        </div>
-      </div>
+      <AdmGate
+        loading={session.status === 'loading'}
+        guest={session.status !== 'authenticated'}
+        redirect="/admin"
+        title={t('adminUI.accessDeniedTitle')}
+        message={t('adminUI.accessDeniedGuest')}
+      />
     );
   }
 
-
-  const groups: Array<{ label: string; items: Array<{ key: AdminSectionKey; label: string; icon: typeof Users }> }> = [
-    { label: t('adminUI.navGroupGeneral'), items: [{ key: 'overview', label: t('admin.overview'), icon: LayoutDashboard }] },
-    {
-      label: t('adminUI.navGroupManage'),
-      items: [
-        { key: 'users', label: t('admin.users'), icon: Users },
-        { key: 'categories', label: t('admin.categories'), icon: FolderTree },
-        { key: 'billing', label: t('admin.orders'), icon: ReceiptText },
-      ],
-    },
-    {
-      label: t('adminUI.navGroupOperations'),
-      items: [
-        { key: 'audit-logs', label: t('admin.auditLogs'), icon: History },
-      ],
-    },
-    { label: t('adminUI.navGroupSystem'), items: [{ key: 'languages', label: t('admin.languages'), icon: Globe }] },
-  ];
-  const activeLabel = groups.flatMap((g) => g.items).find((i) => i.key === active)?.label ?? '';
+  type NavGroup = { label: string; items: Array<{ key: AdminSectionKey; label: string; icon: typeof Users }> };
+  const item = (key: AdminSectionKey, icon: typeof Users) => ({ key, label: t(`adminUI.nav.${key}`), icon });
+  const groups: NavGroup[] = (
+    [
+      { label: t('adminUI.navGroupGeneral'), items: [item('overview', LayoutDashboard)] },
+      {
+        label: t('adminUI.navGroupManage'),
+        items: [
+          item('users', Users),
+          item('staff', ShieldCheck),
+          item('listings', FileText),
+          item('categories', FolderTree),
+        ],
+      },
+      { label: t('adminUI.navGroupRevenue'), items: [item('packages', Rocket), item('billing', ReceiptText)] },
+      {
+        label: t('adminUI.navGroupSystem'),
+        items: [
+          item('audit-logs', History),
+          item('cleanup', Trash2),
+          item('languages', Globe),
+          item('appearance', Palette),
+        ],
+      },
+    ] satisfies NavGroup[]
+  ).map(g => ({ ...g, items: [...g.items].sort((a, b) => prefs.order.indexOf(a.key) - prefs.order.indexOf(b.key)) }));
+  const shownGroups = groups
+    .map(g => ({ ...g, items: g.items.filter(i => !prefs.hidden.includes(i.key)) }))
+    .filter(g => g.items.length);
+  const activeLabel = groups.flatMap(g => g.items).find(i => i.key === active)?.label ?? '';
   const userName = session.user?.fullName || 'Admin';
   const synced = admin.lastSynced?.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <ToastProvider>
-      <div className={`adm ${collapsed ? 'is-collapsed' : ''}`}>
-        <aside className={`adm-sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label={t('admin.systemAdmin')}>
-          <div className="adm-brand">
-            <Link to="/admin" className="adm-brand-link" onClick={() => navigate('overview')}>
-              <span className="adm-brand-mark">S</span>
-              <span className="adm-brand-text">
-                <strong>STU Marketplace</strong>
-                <small>{t('adminUI.adminConsole')}</small>
-              </span>
+      <AdmShell
+        collapsed={collapsed}
+        brandLabel={t('adminUI.brandLabel')}
+        navLabel={t('adminUI.menuLabel')}
+        groups={shownGroups}
+        active={active}
+        onNav={key => navigate(key)}
+        sidebarFoot={
+          <button
+            type="button"
+            className="adm-nav-item adm-collapse-btn"
+            onClick={() => setCollapsed(v => !v)}
+            aria-label={collapsed ? t('adminUI.expandSidebar') : t('adminUI.collapseSidebar')}
+          >
+            {collapsed ? <ChevronsRight size={18} aria-hidden="true" /> : <ChevronsLeft size={18} aria-hidden="true" />}
+            <span className="adm-nav-text">{t('adminUI.collapseSidebar')}</span>
+          </button>
+        }
+        title={activeLabel}
+        search={<QuickSearch admin={admin} onPick={(key, q) => navigate(key, { q })} />}
+        actions={
+          <Btn
+            variant="ghost"
+            size="sm"
+            onClick={() => void admin.reload()}
+            disabled={admin.anyLoading}
+            icon={<RefreshCw size={15} className={admin.anyLoading ? 'adm-spin' : ''} aria-hidden="true" />}
+            aria-label={
+              synced ? `${t('adminUI.sync')} · ${t('adminUI.syncedAt', { time: synced })}` : t('adminUI.sync')
+            }
+            title={synced ? t('adminUI.syncedAt', { time: synced }) : undefined}
+          />
+        }
+        userName={userName}
+        roleLabel={t('adminUI.roleBadge')}
+        menu={close => (
+          <>
+            <Link role="menuitem" to="/moderator" className="adm-menu-item" onClick={close}>
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>{t('nav.moderatorWorkspace')}</span>
             </Link>
-          </div>
-
-          <nav className="adm-nav">
-            {groups.map((g) => (
-              <div className="adm-nav-group" key={g.label}>
-                <p className="adm-nav-label">{g.label}</p>
-                {g.items.map(({ key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`adm-nav-item ${active === key ? 'active' : ''}`}
-                    aria-current={active === key ? 'page' : undefined}
-                    title={collapsed ? label : undefined}
-                    onClick={() => navigate(key)}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    <span className="adm-nav-text">{label}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </nav>
-
-          <div className="adm-sidebar-foot">
-            <Link to="/" className="adm-nav-item" title={collapsed ? t('admin.backToStore') : undefined}>
-              <Store size={18} aria-hidden="true" />
-              <span className="adm-nav-text">{t('admin.backToStore')}</span>
+            <Link role="menuitem" to="/" className="adm-menu-item" onClick={close}>
+              <Store size={16} aria-hidden="true" />
+              <span>{t('admin.backToStore')}</span>
+              <ExternalLink size={13} className="adm-menu-trail" aria-hidden="true" />
             </Link>
-            <button type="button" className="adm-nav-item adm-collapse-btn" onClick={() => setCollapsed((v) => !v)} aria-label={collapsed ? t('adminUI.expandSidebar') : t('adminUI.collapseSidebar')}>
-              {collapsed ? <ChevronsRight size={18} aria-hidden="true" /> : <ChevronsLeft size={18} aria-hidden="true" />}
-              <span className="adm-nav-text">{t('adminUI.collapseSidebar')}</span>
-            </button>
-          </div>
-        </aside>
-
-        {mobileOpen && <div className="adm-scrim" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
-
-        <div className="adm-main-col">
-          <header className="adm-topbar">
-            <button type="button" className="adm-icon-btn adm-mobile-only" aria-label={t('adminUI.openMenu')} aria-expanded={mobileOpen} onClick={() => setMobileOpen((v) => !v)}>
-              <Menu size={20} />
-            </button>
-            <nav className="adm-breadcrumb" aria-label="Breadcrumb">
-              <span>{t('adminUI.adminConsole')}</span>
-              <span aria-hidden="true">/</span>
-              <strong>{activeLabel}</strong>
-            </nav>
-
-            <div className="adm-topbar-actions">
-              {synced && <span className="adm-sync-meta">{t('adminUI.syncedAt', { time: synced })}</span>}
-              <Btn
-                variant="ghost"
-                size="sm"
-                onClick={() => void admin.reload()}
-                disabled={admin.anyLoading}
-                icon={<RefreshCw size={15} className={admin.anyLoading ? 'adm-spin' : ''} aria-hidden="true" />}
-                aria-label={t('adminUI.sync')}
-              >
-                <span className="adm-hide-sm">{t('adminUI.sync')}</span>
-              </Btn>
-              <LanguageSwitcher />
-              <div ref={accountRef} className="adm-account">
-                <button type="button" className="adm-account-btn" onClick={() => setAccountOpen((v) => !v)} aria-expanded={accountOpen} aria-haspopup="menu">
-                  <Avatar name={userName} size={32} />
-                  <span className="adm-account-meta">
-                    <strong>{userName}</strong>
-                    <small>{t('adminUI.roleBadge')}</small>
-                  </span>
-                </button>
-                {accountOpen && (
-                  <div className="adm-menu" role="menu">
-                    <div className="adm-menu-head">
-                      <strong>{userName}</strong>
-                      <small>{session.user?.email}</small>
-                    </div>
-                    <Link role="menuitem" to="/" className="adm-menu-item" onClick={() => setAccountOpen(false)}>
-                      <Store size={16} aria-hidden="true" /><span>{t('admin.backToStore')}</span><ExternalLink size={13} className="adm-menu-trail" aria-hidden="true" />
-                    </Link>
-                    <Link role="menuitem" to="/moderator" className="adm-menu-item" onClick={() => setAccountOpen(false)}>
-                      <ShieldCheck size={16} aria-hidden="true" /><span>{t('nav.moderatorWorkspace')}</span>
-                    </Link>
-                    <div className="adm-menu-sep" />
-                    <Link role="menuitem" to="/account/profile" className="adm-menu-item" onClick={() => setAccountOpen(false)}>
-                      <Settings size={16} aria-hidden="true" /><span>{t('nav.editProfile')}</span>
-                    </Link>
-                    <Link role="menuitem" to="/account" className="adm-menu-item" onClick={() => setAccountOpen(false)}>
-                      <UserRound size={16} aria-hidden="true" /><span>{t('nav.myAccount')}</span>
-                    </Link>
-                    <div className="adm-menu-sep" />
-                    <button role="menuitem" type="button" className="adm-menu-item danger" onClick={() => void handleLogout()}>
-                      <LogOut size={16} aria-hidden="true" /><span>{t('nav.signOut')}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </header>
-
-          <main className="adm-content" key={active}>
-            {active === 'overview' && <OverviewPanel admin={admin} onNavigate={navigate} userName={userName} />}
-            {active === 'users' && <UsersPanel admin={admin} currentUserId={session.user?.id} />}
-            {active === 'categories' && <CategoriesPanel admin={admin} />}
-            {active === 'billing' && <BillingPanel admin={admin} />}
-            {active === 'audit-logs' && <AuditLogsPanel admin={admin} />}
-            {active === 'languages' && <LanguageSettingsPanel />}
-          </main>
-        </div>
-      </div>
+            <div className="adm-menu-sep" />
+            <Link role="menuitem" to="/account/profile" className="adm-menu-item" onClick={close}>
+              <Settings size={16} aria-hidden="true" />
+              <span>{t('nav.editProfile')}</span>
+            </Link>
+            <Link role="menuitem" to="/account" className="adm-menu-item" onClick={close}>
+              <UserRound size={16} aria-hidden="true" />
+              <span>{t('nav.myAccount')}</span>
+            </Link>
+          </>
+        )}
+        contentKey={active}
+      >
+        {active === 'overview' && <OverviewPanel admin={admin} userName={userName} />}
+        {active === 'users' && <UsersPanel admin={admin} />}
+        {active === 'staff' && <StaffPanel admin={admin} />}
+        {active === 'listings' && <ListingsPanel admin={admin} />}
+        {active === 'categories' && <CategoriesPanel admin={admin} />}
+        {active === 'packages' && <PackagesPanel admin={admin} />}
+        {active === 'billing' && <BillingPanel admin={admin} />}
+        {active === 'audit-logs' && <AuditLogsPanel admin={admin} />}
+        {active === 'cleanup' && <CleanupPanel admin={admin} />}
+        {active === 'languages' && <LanguageSettingsPanel />}
+        {active === 'appearance' && (
+          <AppearancePanel
+            prefs={prefs}
+            update={updatePrefs}
+            reset={resetPrefs}
+            groups={groups}
+            syncFailed={syncFailed}
+          />
+        )}
+      </AdmShell>
     </ToastProvider>
   );
 }

@@ -1,3 +1,4 @@
+// Hộp thoại báo cáo tin đăng hoặc người dùng.
 import { useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';

@@ -9,15 +9,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
     Page<Message> findByConversationIdOrderByCreatedAtDesc(Long conversationId, Pageable pageable);
-
-    List<Message> findByConversationIdOrderByCreatedAtAsc(Long conversationId);
 
     Optional<Message> findTopByConversationIdOrderByCreatedAtDesc(Long conversationId);
 

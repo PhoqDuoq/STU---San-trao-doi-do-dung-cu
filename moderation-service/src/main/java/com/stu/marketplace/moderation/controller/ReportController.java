@@ -55,6 +55,12 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success("Moderation queue retrieved", response));
     }
 
+    @GetMapping("/api/v1/moderation/reports/stats")
+    @PreAuthorize("hasAnyRole('MODERATOR', 'ADMIN')")
+    public ResponseEntity<ApiResponse<ReportStatsResponse>> getReportStats(@RequestParam(defaultValue = "14") int days) {
+        return ResponseEntity.ok(ApiResponse.success(reportService.stats(days)));
+    }
+
     @GetMapping("/api/v1/moderation/reports/{id}")
     @PreAuthorize("hasAnyRole('MODERATOR', 'ADMIN')")
     public ResponseEntity<ApiResponse<ReportResponse>> getReportById(@PathVariable Long id) {

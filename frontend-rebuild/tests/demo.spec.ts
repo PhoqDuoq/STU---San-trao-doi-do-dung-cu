@@ -25,21 +25,21 @@ for (const width of [375, 1440]) test(`demo create edit manage ${width}px — al
     return route.fulfill({ json: envelope(listing) });
   });
   await page.route('**/api/v1/listings/10/submit-review', route => { writes.push({ method: route.request().method(), body: {} }); listing.status = 'PENDING_REVIEW'; return route.fulfill({ json: envelope(listing) }); });
-  await page.goto('/listings/new'); await expect(page.getByRole('heading', { level: 1 })).toContainText('Đăng món đồ');
-  await page.getByRole('button', { name: 'Xem lại thông tin' }).click(); await expect(page.getByRole('alert')).toBeVisible(); expect(writes).toHaveLength(0);
-  await page.getByLabel('Danh mục *', { exact: true }).selectOption('1'); await page.getByLabel('Tên đồ dùng *').fill('Sách cho học kỳ mới'); await page.getByLabel('Giá mong muốn (VNĐ) *').fill('0'); await page.getByLabel('Mô tả *').fill('Sách còn tốt, ghi chú rõ tình trạng.');
+  await page.goto('/listings/new'); await expect(page.getByRole('heading', { level: 1 })).toContainText('Đăng tin');
+  await page.getByRole('button', { name: 'Đăng tin', exact: true }).click(); await expect(page.getByRole('alert')).toBeVisible(); await expect(page.getByLabel('Danh mục *', { exact: true })).toBeFocused(); expect(writes).toHaveLength(0);
+  await page.getByLabel('Danh mục *', { exact: true }).selectOption('1'); await page.getByLabel('Tiêu đề *').fill('Sách cho học kỳ mới'); await page.getByLabel('Giá bán (đ) *').fill('0'); await page.getByLabel('Mô tả chi tiết *').fill('Sách còn tốt, ghi chú rõ tình trạng.');
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath(`create-${width}-FIXTURE.png`), fullPage: true });
-  await page.getByRole('button', { name: 'Xem lại thông tin' }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
-  await expect(page).toHaveURL(/my-listings/); await expect(page.getByRole('heading', { name: 'Sách cho học kỳ mới' })).toBeVisible();
-  await page.getByRole('link', { name: 'Chỉnh sửa', exact: true }).click(); await page.getByLabel('Tên đồ dùng *').fill('Sách đã cập nhật');
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(page).toHaveURL(/my-listings/); await expect(page.getByText('Sách cho học kỳ mới', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click(); await page.getByLabel('Tiêu đề *').fill('Sách đã cập nhật');
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath(`edit-${width}-FIXTURE.png`), fullPage: true });
-  await page.getByRole('button', { name: 'Xem lại thông tin' }).click(); await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-  await expect(page).toHaveURL(/my-listings/); await page.getByRole('button', { name: 'Gửi kiểm duyệt', exact: true }).click(); await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+  await expect(page).toHaveURL(/my-listings/); await page.getByRole('button', { name: 'Gửi duyệt', exact: true }).click(); await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await expect(page.getByRole('article').getByText('Chờ kiểm duyệt', { exact: true })).toBeVisible(); expect(writes.map(write => write.method)).toEqual(['POST', 'PUT', 'POST']); expect(writes[1].body).not.toHaveProperty('images');
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); expect(errors).toEqual([]); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath(`my-listings-${width}-FIXTURE.png`), fullPage: true });
@@ -56,12 +56,12 @@ test('owner status transitions require confirmation and reflect server result', 
     statuses.push(status); listing = { ...listing, status }; return route.fulfill({ json: envelope(listing) });
   });
   await page.goto('/my-listings');
-  for (const label of ['Ẩn tin', 'Hiện lại tin', 'Đánh dấu đã bán']) {
+  for (const label of ['Ẩn tin', 'Hiện lại', 'Đã bán']) {
     await page.getByRole('button', { name: label, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible(); await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
-  await expect(page.getByRole('article').getByText('Đã bán', { exact: true })).toBeVisible(); await expect(page.getByRole('link', { name: 'Chỉnh sửa', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('article').getByText('Đã bán', { exact: true })).toBeVisible(); await expect(page.getByRole('link', { name: 'Sửa', exact: true })).toHaveCount(0);
   expect(statuses).toEqual(['HIDDEN', 'PUBLISHED', 'SOLD']);
 });
 test('owner fetch error retries and edit rejects a different seller', async ({ page }) => {
@@ -69,6 +69,6 @@ test('owner fetch error retries and edit rejects a different seller', async ({ p
   await page.route('**/api/v1/listings/my-listings?**', route => available ? route.fulfill({ json: envelope({ content: [], page: 0, size: 12, totalElements: 0, totalPages: 0, last: true }) }) : route.fulfill({ status: 500, json: { success: false } }));
   await page.route('**/api/v1/listings/10', route => route.fulfill({ json: envelope({ ...initial, sellerId: 99 }) }));
   await page.goto('/my-listings'); await expect(page.getByRole('alert')).toBeVisible(); available = true; await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
-  await expect(page.getByText('Bạn chưa có tin đăng', { exact: true })).toBeVisible(); await page.goto('/listings/10/edit');
+  await expect(page.getByText('Không có tin đăng nào', { exact: true })).toBeVisible(); await page.goto('/listings/10/edit');
   await expect(page.getByRole('alert')).toContainText('Bạn chỉ có thể chỉnh sửa tin của mình.'); await expect(page.getByLabel('Tên đồ dùng *')).toHaveCount(0);
 });

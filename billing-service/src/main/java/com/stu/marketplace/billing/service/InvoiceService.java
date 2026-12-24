@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
+/** Hoá đơn mua gói phí cho một tin đăng: PENDING → PAID (đã trả) hoặc EXPIRED (huỷ/hết hạn). */
 @Slf4j
 @Service
 @RequiredArgsConstructor

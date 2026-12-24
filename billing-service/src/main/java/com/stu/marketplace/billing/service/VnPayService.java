@@ -26,10 +26,14 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
+/** Thanh toán phí đăng tin qua VNPAY: tạo URL có chữ ký HMAC-SHA512 và kiểm tra chữ ký khi VNPAY trả về. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class VnPayService {
+
+    private static final long LISTING_FEE_VND = 10000L;
+    private static final String TXN_REF_PREFIX = "VNP";
 
     private final InvoiceRepository invoiceRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
@@ -51,19 +55,17 @@ public class VnPayService {
     @Transactional
     public Map<String, Object> createPaymentUrl(
             Long listingId,
-            Long amountVnd,
             String customReturnUrl,
             String clientIp,
             UserPrincipal user
     ) {
-        long finalAmount = (amountVnd != null && amountVnd >= 1000) ? amountVnd : 10000L;
         String invoiceCode = "INV-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "-" +
                 UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
 
         FeePackage feePackage = feePackageRepository.findAll().stream().findFirst()
                 .orElseGet(() -> feePackageRepository.save(FeePackage.builder()
                         .name("Phí đăng tin cơ bản")
-                        .price(BigDecimal.valueOf(10000L))
+                        .price(BigDecimal.valueOf(LISTING_FEE_VND))
                         .durationDays(30)
                         .isActive(true)
                         .build()));
@@ -73,12 +75,12 @@ public class VnPayService {
                 .userId(user.getId())
                 .listingId(listingId)
                 .feePackage(feePackage)
-                .amount(BigDecimal.valueOf(finalAmount))
+                .amount(BigDecimal.valueOf(LISTING_FEE_VND))
                 .status(InvoiceStatus.PENDING)
                 .build();
         Invoice savedInvoice = invoiceRepository.save(invoice);
 
-        String txnRef = "VNP" + listingId + "T" + System.currentTimeMillis();
+        String txnRef = TXN_REF_PREFIX + listingId + "T" + System.currentTimeMillis();
         PaymentTransaction txn = PaymentTransaction.builder()
                 .invoice(savedInvoice)
                 .gatewayProvider(PaymentGatewayProvider.VNPAY)
@@ -95,7 +97,7 @@ public class VnPayService {
         vnpParams.put("vnp_Version", "2.1.0");
         vnpParams.put("vnp_Command", "pay");
         vnpParams.put("vnp_TmnCode", tmnCode);
-        vnpParams.put("vnp_Amount", String.valueOf(finalAmount * 100));
+        vnpParams.put("vnp_Amount", String.valueOf(LISTING_FEE_VND * 100));
         vnpParams.put("vnp_CurrCode", "VND");
         vnpParams.put("vnp_TxnRef", txnRef);
         vnpParams.put("vnp_OrderInfo", "Thanh toan phi dang tin #" + listingId);
@@ -135,7 +137,7 @@ public class VnPayService {
         result.put("txnRef", txnRef);
         result.put("invoiceId", savedInvoice.getId());
         result.put("invoiceCode", invoiceCode);
-        result.put("amount", finalAmount);
+        result.put("amount", LISTING_FEE_VND);
         return result;
     }
 
@@ -209,6 +211,13 @@ public class VnPayService {
                 ? "Thanh toán phí đăng tin qua VNPay thành công."
                 : "Thanh toán VNPay chưa thành công (mã: " + responseCode + ").");
         return result;
+    }
+
+    /** Chỉ tính giao dịch do cổng VNPAY xác nhận; trả thử qua /invoices/{id}/pay (mã TXN-...) không được tính. */
+    @Transactional(readOnly = true)
+    public boolean isListingFeePaid(Long listingId) {
+        return paymentTransactionRepository.existsByInvoice_ListingIdAndStatusAndGatewayTxnRefStartingWithAndAmountGreaterThanEqual(
+                listingId, PaymentStatus.SUCCESS, TXN_REF_PREFIX, BigDecimal.valueOf(LISTING_FEE_VND));
     }
 
     private String hmacSHA512(String key, String data) {

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/** Gói phí đăng tin: sinh viên xem các gói đang bán, admin tạo và sửa gói. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

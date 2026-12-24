@@ -6,7 +6,7 @@ export default defineConfig({
   envDir: '..',
   plugins: [react()], resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { host: '127.0.0.1', port: 5176, strictPort: true, proxy: { '/api': {
-    target: 'http://127.0.0.1:8080', changeOrigin: true,
+    target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true,
     configure: proxy => {
       proxy.on('proxyReq', (outgoing, incoming) => {
         if (shouldOmitDevOrigin(incoming.headers.origin, incoming.headers.host)) outgoing.removeHeader('origin');
