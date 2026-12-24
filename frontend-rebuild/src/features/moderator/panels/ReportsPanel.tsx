@@ -438,10 +438,7 @@ export function ReportsPanel({ ctx }: { ctx: ModCtx }) {
       <SplitView
         tabs={TABS.map(s => ({ key: s, label: t(`moderator.caseTab.${s}`), count: reports ? count(s) : undefined }))}
         tab={tab}
-        onTab={k => {
-          setTab(k);
-          setId('');
-        }}
+        onTab={setTab}
         items={items}
         selected={id}
         onSelect={setId}

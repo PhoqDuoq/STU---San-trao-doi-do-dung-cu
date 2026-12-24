@@ -6,8 +6,9 @@ import { useSession } from './Session';
 import { safeReturn } from './client';
 import { GoogleButton } from './GoogleButton';
 import { fieldMessage, registrationError } from './registerContract';
+import { OtpField, otpError, useCooldown } from './OtpField';
 
-// Đăng ký bước 1: nhập email trường (hoặc Google) -> máy chủ gửi liên kết xác nhận -> màn "Kiểm tra email".
+// Đăng ký bước 1: nhập email trường (hoặc Google) -> máy chủ gửi mã 6 số -> nhập mã -> trang hoàn tất hồ sơ.
 export function RegisterPage() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -20,7 +21,10 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string>((location.state as { sentTo?: string } | null)?.sentTo || '');
   const [notSent, setNotSent] = useState('');
-  const [cooldown, setCooldown] = useState(sentTo ? 60 : 0);
+  const [cooldown, setCooldown] = useCooldown(sentTo ? 60 : 0);
+  const [code, setCode] = useState('');
+  const [codeErr, setCodeErr] = useState('');
+  const codeInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -29,11 +33,6 @@ export function RegisterPage() {
   useEffect(() => {
     if (!sentTo && session.status === 'authenticated') navigate(target, { replace: true });
   }, [sentTo, session.status, navigate, target]);
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown(c => c - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [cooldown]);
 
   async function send(address: string) {
     setBusy(true);
@@ -46,7 +45,7 @@ export function RegisterPage() {
       );
       setSentTo(data.data?.email || address.trim().toLowerCase());
       setCooldown(60);
-      if (!data.data?.sent) setNotSent('Máy chủ chưa gửi được email lúc này. Thử "Gửi lại" sau ít phút.');
+      if (!data.data?.sent) setNotSent(data.data?.message || 'Máy chủ chưa gửi được email lúc này.');
     } catch (cause) {
       const feedback = registrationError(cause);
       if (sentTo) setNotSent(feedback.message);
@@ -60,35 +59,76 @@ export function RegisterPage() {
     }
   }
 
+  async function verify() {
+    const invalid = otpError(code);
+    setCodeErr(invalid);
+    if (invalid) {
+      codeInput.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setNotSent('');
+    try {
+      const { data } = await publicApi.post<Envelope<{ token: string }>>('/api/v1/auth/signup/verify', {
+        email: sentTo,
+        code,
+      });
+      if (!data.data?.token) throw new Error('Invalid verify response');
+      navigate(`/register/complete?token=${encodeURIComponent(data.data.token)}`, { replace: true });
+    } catch (cause) {
+      setCodeErr(registrationError(cause).message);
+      codeInput.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (sentTo)
     return (
-      <div className="auth-stack auth-center">
+      <form
+        className="auth-stack auth-center"
+        noValidate
+        onSubmit={event => {
+          event.preventDefault();
+          if (!busy) void verify();
+        }}
+      >
         <span className="auth-badge" aria-hidden="true">
           <Mail size={34} />
         </span>
         <h1>Kiểm tra email</h1>
         <p className="auth-muted">
-          Chúng tôi đã gửi liên kết tới <b>{sentTo}</b>. Nhấn vào liên kết để xác nhận và hoàn tất đăng ký. Liên kết có
-          hiệu lực 15 phút.
+          Nhập mã 6 số được gửi tới <b>{sentTo}</b>. Mã có hiệu lực 10 phút. Hãy kiểm tra cả mục thư rác.
         </p>
         {notSent && (
           <p role="alert" className="auth-alert">
             {notSent}
           </p>
         )}
+        <OtpField
+          value={code}
+          inputRef={codeInput}
+          error={codeErr}
+          onChange={next => {
+            setCode(next);
+            setCodeErr('');
+          }}
+        />
+        <button type="submit" className="register-submit-btn" disabled={busy} aria-busy={busy || undefined}>
+          Xác nhận
+        </button>
         <button
           type="button"
           className="button"
           disabled={busy || cooldown > 0}
-          aria-busy={busy || undefined}
           onClick={() => void send(sentTo)}
         >
-          {busy ? 'Đang gửi…' : cooldown > 0 ? `Gửi lại sau ${cooldown} giây` : 'Gửi lại liên kết'}
+          {cooldown > 0 ? `Gửi lại sau ${cooldown} giây` : 'Gửi lại mã'}
         </button>
         <p className="auth-switch">
           <Link to="/login">Quay lại đăng nhập</Link>
         </p>
-      </div>
+      </form>
     );
 
   return (
@@ -145,7 +185,7 @@ export function RegisterPage() {
       </div>
       <button type="submit" className="register-submit-btn" disabled={busy} aria-busy={busy || undefined}>
         {!busy && <Send size={16} aria-hidden="true" />}
-        {busy ? 'Đang gửi…' : 'Gửi liên kết xác nhận'}
+        {busy ? 'Đang gửi…' : 'Gửi mã xác nhận'}
       </button>
       <GoogleButton text="signup_with" target={target} />
       <p className="auth-switch">

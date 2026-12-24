@@ -17,7 +17,8 @@ import java.util.Map;
 @Component
 public class GoogleTokenVerifier {
 
-    static final String STU_DOMAIN = "@student.stu.edu.vn";
+    /** Giống SignupStartRequest: phần trước @ là MSSV. */
+    static final String STU_STUDENT_EMAIL = "^[a-z0-9]{5,20}@student\\.stu\\.edu\\.vn$";
 
     private final String clientId;
     private final RestClient http;
@@ -47,8 +48,8 @@ public class GoogleTokenVerifier {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS, "Tài khoản Google không hợp lệ hoặc đã hết hạn.");
         }
         String email = String.valueOf(claims.get("email")).trim().toLowerCase();
-        if (!email.endsWith(STU_DOMAIN)) {
-            throw new AppException(ErrorCode.BAD_REQUEST, "Chỉ chấp nhận tài khoản Google của email trường (@student.stu.edu.vn).");
+        if (!email.matches(STU_STUDENT_EMAIL)) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Chỉ chấp nhận tài khoản Google dạng MSSV@student.stu.edu.vn.");
         }
         return email;
     }

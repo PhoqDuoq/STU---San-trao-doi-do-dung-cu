@@ -48,9 +48,12 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
     @Query("select l.status, count(l) from Listing l group by l.status")
     List<Object[]> countGroupByStatus();
 
-    /** [Long categoryId, Long] chỉ tin đang hiển thị. */
-    @Query("select l.category.id, count(l) from Listing l where l.status = :status group by l.category.id")
-    List<Object[]> countByCategoryWithStatus(@Param("status") ListingStatus status);
+    /** [Long rootCategoryId, Long], tin của danh mục con tính vào gốc. fn_root_category: docs/database/migrations/2026-12-24_stored_routines.sql. */
+    // Đếm theo danh mục trước rồi mới gọi function, để function chạy mỗi danh mục một lần chứ không phải mỗi tin một lần.
+    @Query("select function('fn_root_category', t.categoryId), sum(t.total)"
+            + " from (select l.category.id as categoryId, count(l) as total from Listing l where l.status = :status group by l.category.id) t"
+            + " group by function('fn_root_category', t.categoryId)")
+    List<Object[]> countByRootCategoryWithStatus(@Param("status") ListingStatus status);
 
     /** [Long sellerId, Long] mọi tin trừ đã xoá, nhiều nhất trước. */
     @Query("select l.sellerId, count(l) from Listing l where l.status <> :excluded group by l.sellerId order by count(l) desc")

@@ -87,6 +87,9 @@ hinh anh/
 demo/
 docs/*
 !docs/database/
+!docs/API_CONTRACTS.md
+!docs/FRONTEND_API_CONTRACT_MATRIX.md
+!docs/FRONTEND_ROUTE_MATRIX.md
 
 # Video tin đăng do listing-service lưu
 uploads/

@@ -15,7 +15,7 @@ import { NewListingPage, EditListingPage } from '@/features/listings/OwnerPages'
 import { MyListingsPage } from '@/features/listings/ManageListings';
 import { VnPayReturnPage } from '@/features/listings/VnPayReturnPage';
 import { useUnseenRejectedListingsCount } from '@/features/listings/ownerApi';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   BrowserRouter,
   Link,
@@ -65,13 +65,14 @@ import {
   AccountPanel,
   LoginPage,
   ForgotPasswordPage,
-  ResetPasswordPage,
   useSession,
 } from '@/features/session/Session';
 import { FavoritesProvider, FavoritesPage, useFavoriteSummary } from '@/features/favorites/Favorites';
 import { ListingDetailPage, SellerByHandlePage, SellerProfilePage } from '@/features/listings/Pages';
-import { AdminDashboardPage } from '@/features/admin/AdminDashboard';
-import { ModeratorWorkspace } from '@/features/moderator/ModeratorWorkspace';
+
+// Trang quản trị, kiểm duyệt tải riêng: sinh viên không phải tải phần mã họ không dùng.
+const AdminDashboardPage = lazy(() => import('@/features/admin/AdminDashboard').then(m => ({ default: m.AdminDashboardPage })));
+const ModeratorWorkspace = lazy(() => import('@/features/moderator/ModeratorWorkspace').then(m => ({ default: m.ModeratorWorkspace })));
 
 const badge = (n: number) => (n > 99 ? '99+' : n);
 // Chưa có API thông báo riêng: chuông gom tin nhắn chưa đọc và tin bị từ chối đang có sẵn.
@@ -241,6 +242,7 @@ function Shell() {
       )}
       <main id="main" ref={mainRef} tabIndex={-1} className={location.state?.bye ? 'bye' : undefined}>
         {location.state?.toast && <ShellToast key={location.key} text={location.state.toast} />}
+        <Suspense fallback={<SkeletonGrid />}>
         <Routes>
           <Route
             path="/"
@@ -275,7 +277,6 @@ function Shell() {
           <Route element={<AuthLayout />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/register/complete" element={<CompleteSignupPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -291,6 +292,7 @@ function Shell() {
           <Route path="/safety" element={<SafetyPage />} />
           <Route path="*" element={<PendingPage />} />
         </Routes>
+        </Suspense>
       </main>
       {!isAdminPage && !isModeratorPage && !isAuthPage && (
         <>

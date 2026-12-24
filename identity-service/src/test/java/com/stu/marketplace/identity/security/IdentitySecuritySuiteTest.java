@@ -8,7 +8,6 @@ import com.stu.marketplace.identity.dto.request.SignupCompleteRequest;
 import com.stu.marketplace.identity.dto.response.PublicUserProfileResponse;
 import com.stu.marketplace.identity.dto.response.UserProfileResponse;
 import com.stu.marketplace.identity.entity.*;
-import com.stu.marketplace.identity.repository.PasswordResetTokenRepository;
 import com.stu.marketplace.identity.repository.RefreshTokenRepository;
 import com.stu.marketplace.identity.repository.RoleRepository;
 import com.stu.marketplace.identity.repository.StudentDirectoryRepository;
@@ -16,6 +15,7 @@ import com.stu.marketplace.identity.service.GoogleTokenVerifier;
 import com.stu.marketplace.identity.repository.UserRepository;
 import com.stu.marketplace.identity.service.AuthService;
 import com.stu.marketplace.identity.service.EmailService;
+import com.stu.marketplace.identity.service.OtpService;
 import com.stu.marketplace.identity.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +47,7 @@ public class IdentitySecuritySuiteTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
-    private PasswordResetTokenRepository passwordResetTokenRepository;
+    private OtpService otpService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -81,13 +81,14 @@ public class IdentitySecuritySuiteTest {
                 userRepository,
                 roleRepository,
                 refreshTokenRepository,
-                passwordResetTokenRepository,
                 passwordEncoder,
                 authenticationManager,
                 tokenProvider,
                 emailService,
+                otpService,
                 studentDirectoryRepository,
-                googleTokenVerifier
+                googleTokenVerifier,
+                new org.springframework.transaction.support.TransactionTemplate(org.mockito.Mockito.mock())
         );
         userService = new UserService(userRepository, authService, refreshTokenRepository, null, passwordEncoder, null, null);
 
@@ -125,11 +126,10 @@ public class IdentitySecuritySuiteTest {
     void testSignup_DuplicateStudentCode_ThrowsException() {
         String token = tokenProvider.generateSignupToken("dh52001010@student.stu.edu.vn");
         when(userRepository.findByEmail("dh52001010@student.stu.edu.vn")).thenReturn(Optional.empty());
-        when(studentDirectoryRepository.findById("DH52001010")).thenReturn(Optional.of(new StudentDirectoryEntry("DH52001010", "Test")));
         when(userRepository.existsByStudentCode("DH52001010")).thenReturn(true);
 
         AppException ex = assertThrows(AppException.class,
-                () -> authService.completeSignup(new SignupCompleteRequest(token, "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8")));
+                () -> authService.completeSignup(new SignupCompleteRequest(token, "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8", null)));
         assertEquals(ErrorCode.STUDENT_CODE_ALREADY_EXISTS, ex.getErrorCode());
         verify(userRepository, never()).save(any());
     }
@@ -220,44 +220,17 @@ public class IdentitySecuritySuiteTest {
     }
 
     @Test
-    @DisplayName("SEC-05: Forgot password with non-existent email returns null without throwing exception")
-    void testForgotPassword_NonExistentEmail_ReturnsNullWithoutException() {
+    @DisplayName("SEC-05: Forgot password with non-existent email sends nothing and does not reveal it")
+    void testForgotPassword_NonExistentEmail_SendsNothing() {
         ForgotPasswordRequest request = ForgotPasswordRequest.builder()
                 .email("ghost@stu.edu.vn")
                 .build();
 
         when(userRepository.findByEmail("ghost@stu.edu.vn")).thenReturn(Optional.empty());
 
-        String result = authService.forgotPassword(request, null);
+        authService.forgotPassword(request);
 
-        assertNull(result);
-        verify(passwordResetTokenRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("SEC-05: Rate limiting prevents spamming password reset tokens within 2 minutes")
-    void testForgotPassword_RateLimit_Enforced() {
-        ForgotPasswordRequest request = ForgotPasswordRequest.builder()
-                .email("student10@stu.edu.vn")
-                .build();
-
-        when(userRepository.findByEmail("student10@stu.edu.vn")).thenReturn(Optional.of(activeUser));
-
-        PasswordResetToken recentToken = PasswordResetToken.builder()
-                .id(1L)
-                .user(activeUser)
-                .tokenHash("hash")
-                .createdAt(LocalDateTime.now().minusSeconds(30)) // Created 30 seconds ago
-                .expiresAt(LocalDateTime.now().plusHours(1))
-                .build();
-
-        when(passwordResetTokenRepository.findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(10L))
-                .thenReturn(Optional.of(recentToken));
-
-        String result = authService.forgotPassword(request, null);
-
-        assertNull(result); // Blocked by rate limiter
-        verify(passwordResetTokenRepository, never()).save(any());
+        verifyNoInteractions(otpService);
     }
 
     @Test

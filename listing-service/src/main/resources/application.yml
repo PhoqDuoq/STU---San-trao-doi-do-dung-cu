@@ -23,12 +23,14 @@ spring:
       connection-timeout: 20000
       max-lifetime: 1800000
   jpa:
+    open-in-view: false # trả kết nối DB ngay khi xong truy vấn, không giữ tới hết request
     hibernate:
       ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
         format_sql: true
+        default_batch_fetch_size: 50 # nạp quan hệ theo lô, tránh mỗi dòng một truy vấn
         dialect: org.hibernate.dialect.MySQLDialect
 
 jwt:

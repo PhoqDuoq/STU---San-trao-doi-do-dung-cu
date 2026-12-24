@@ -27,5 +27,14 @@ describe('presentation and interactions', () => {
   it('paging boundaries prevent invalid navigation', () => { const update = vi.fn(); render(<Pagination page={0} totalPages={3} update={update}/>); expect(screen.getByText('Trang trước')).toBeDisabled(); fireEvent.click(screen.getByText('Trang sau')); expect(update).toHaveBeenCalledWith(1); });
   it('exposes a useful path for out-of-range pages even with zero results', () => { render(<Pagination page={4} totalPages={0} update={vi.fn()}/>); expect(screen.getByText('Trang trước')).toBeEnabled(); expect(screen.getByText('Trang sau')).toBeDisabled(); });
   it('invalid price range keeps dialog open and explains the error', () => { render(<FilterControls filters={readFilters(new URLSearchParams())} categories={[]} update={vi.fn()}/>); fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' })); fireEvent.change(screen.getByLabelText('Giá thấp nhất'), { target: { value: '100' } }); fireEvent.change(screen.getByLabelText('Giá cao nhất'), { target: { value: '50' } }); fireEvent.click(screen.getByText('Áp dụng bộ lọc')); expect(screen.getByRole('alert')).toHaveTextContent('Giá thấp nhất phải nhỏ hơn'); expect(screen.getByRole('dialog')).toBeInTheDocument(); });
+  it('category menu shows the hovered category\'s children', () => {
+    const cat = (id: number, name: string, parentId: number | null = null) => ({ id, name, parentId, slug: name, isActive: true, createdAt: '' });
+    render(<MemoryRouter><CategoryMenu categories={[cat(1, 'Sách'), cat(2, 'Thiết bị'), cat(3, 'Laptop', 2)]}/></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button'));
+    const family = (name: string) => screen.getByRole('link', { name }).closest('.category-family');
+    expect(family('Sách')).toHaveClass('active'); expect(family('Sách')).toHaveTextContent('Chưa có danh mục con');
+    fireEvent.mouseEnter(family('Thiết bị')!);
+    expect(family('Laptop')).toHaveClass('active'); expect(family('Sách')).not.toHaveClass('active');
+  });
   it('category menu closes with Escape and restores focus', () => { render(<MemoryRouter><CategoryMenu categories={[]}/></MemoryRouter>); const button = screen.getByRole('button', { name: 'Danh mục' }); fireEvent.click(button); expect(button).toHaveAttribute('aria-expanded', 'true'); fireEvent.keyDown(document, { key: 'Escape' }); expect(button).toHaveAttribute('aria-expanded', 'false'); expect(button).toHaveFocus(); });
 });

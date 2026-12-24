@@ -40,6 +40,29 @@ class ListingMediaTest {
     }
 
     @Test
+    void storesDataUrlImageAsFileAndKeepsStoredUrl() throws Exception {
+        ListingMediaService media = new ListingMediaService(dir.toString());
+        String url = media.storeImage("data:image/png;base64,AQID");
+
+        String name = url.substring(ListingMediaService.PUBLIC_PREFIX.length());
+        assertArrayEquals(new byte[]{1, 2, 3}, media.load(name).getContentAsByteArray());
+        assertEquals("image/png", ListingMediaService.contentType(name));
+        assertEquals(url, media.storeImage(url), "sửa tin gửi lại đường dẫn cũ thì giữ nguyên");
+        assertFalse(ListingMediaService.isStoredVideoUrl(url), "ảnh không được khai là video");
+        media.deleteIfStored(url);
+        assertThrows(AppException.class, () -> media.load(name));
+    }
+
+    @Test
+    void rejectsBadImages() {
+        ListingMediaService media = new ListingMediaService(dir.toString());
+        String tooBig = "data:image/jpeg;base64," + "A".repeat((int) (ListingMediaService.MAX_IMAGE_BYTES / 3 * 4) + 8);
+        for (String bad : List.of("data:image/svg+xml;base64,AQID", "data:text/html;base64,AQID", "data:image/png;base64,***", "data:image/png,abc", tooBig)) {
+            assertThrows(AppException.class, () -> media.storeImage(bad));
+        }
+    }
+
+    @Test
     void validateMediaRules() {
         String video = ListingMediaService.PUBLIC_PREFIX + "123e4567-e89b-12d3-a456-426614174000.mp4";
         ListingService.validateMedia(List.of(item("data:image/jpeg;base64,x", "image/jpeg", 0), item(video, "video/mp4", 1)));

@@ -39,22 +39,22 @@ class ListingStatsServiceTest {
     }
 
     @Test
-    void rollsChildrenIntoParentAndFillsEmptyDaysWithZero() {
+    void listsRootCategoriesAndFillsEmptyDaysWithZero() {
         Category books = Category.builder().id(1L).name("Sách").isActive(true).build();
         Category novels = Category.builder().id(2L).name("Tiểu thuyết").parent(books).isActive(true).build();
         Category tools = Category.builder().id(3L).name("Dụng cụ").isActive(true).build();
         when(categoryRepository.findAll()).thenReturn(List.of(books, novels, tools));
         when(listingRepository.countGroupByStatus()).thenReturn(List.<Object[]>of(new Object[]{ListingStatus.PUBLISHED, 5L}));
-        when(listingRepository.countByCategoryWithStatus(ListingStatus.PUBLISHED))
-                .thenReturn(List.of(new Object[]{1L, 2L}, new Object[]{2L, 3L}));
+        when(listingRepository.countByRootCategoryWithStatus(ListingStatus.PUBLISHED))
+                .thenReturn(List.<Object[]>of(new Object[]{1L, 5L}));
         when(listingRepository.countBySeller(ListingStatus.REMOVED)).thenReturn(List.<Object[]>of(new Object[]{10L, 4L}));
         LocalDate today = LocalDate.now();
         when(historyRepository.countReviewsByDay(any())).thenReturn(List.of(
                 new Object[]{today, "PUBLISHED", 2L}, new Object[]{today, "REJECTED", 1L}));
         LocalDateTime last = LocalDateTime.now();
         when(historyRepository.countReviewsByActor(any())).thenReturn(List.<Object[]>of(new Object[]{9L, 3L, last}));
-        when(historyRepository.countReviewsByCategory(any())).thenReturn(List.of(
-                new Object[]{2L, "PUBLISHED", 2L}, new Object[]{1L, "REJECTED", 1L}));
+        when(historyRepository.countReviewsByRootCategory(any())).thenReturn(List.of(
+                new Object[]{1L, "PUBLISHED", 2L}, new Object[]{1L, "REJECTED", 1L}));
 
         ListingStatsResponse r = new ListingStatsService(listingRepository, historyRepository, categoryRepository).stats(7);
 
@@ -62,7 +62,7 @@ class ListingStatsServiceTest {
         assertEquals(0L, r.byStatus().get("SOLD"));
         assertEquals(2, r.byCategory().size(), "chỉ danh mục gốc");
         assertEquals(1L, r.byCategory().get(0).categoryId());
-        assertEquals(5L, r.byCategory().get(0).count(), "2 tin của gốc + 3 tin của con");
+        assertEquals(5L, r.byCategory().get(0).count());
         assertEquals(0L, r.byCategory().get(1).count());
         assertEquals(7, r.daily().size());
         assertEquals(today.minusDays(6), r.daily().get(0).date());

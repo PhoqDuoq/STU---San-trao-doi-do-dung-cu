@@ -16,6 +16,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.util.concurrent.Semaphore;
+
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -27,7 +29,19 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        // Mỗi lần so mật khẩu chiếm trọn một nhân CPU ~70ms: chừa nửa số nhân cho yêu cầu khác khi nhiều người đăng nhập cùng lúc.
+        Semaphore slots = new Semaphore(Math.max(1, Runtime.getRuntime().availableProcessors() / 2), true);
+        return new BCryptPasswordEncoder() {
+            @Override
+            public boolean matches(CharSequence rawPassword, String encodedPassword) {
+                slots.acquireUninterruptibly();
+                try {
+                    return super.matches(rawPassword, encodedPassword);
+                } finally {
+                    slots.release();
+                }
+            }
+        };
     }
 
     @Bean

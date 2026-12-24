@@ -201,23 +201,9 @@ public class AccountManagementService {
     @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
     @Transactional
     public int releaseExpiredLocks() {
-        List<User> due = userRepository.findExpiredTemporaryLocks(LocalDateTime.now());
-        for (User user : due) {
-            user.setAccountStatus(AccountStatus.ACTIVE);
-            user.setLockedUntil(null);
-            userRepository.save(user);
-            auditLogRepository.save(AccountAuditLog.builder()
-                    .actorEmail("Hệ thống")
-                    .actorRole("SYSTEM")
-                    .targetUserId(user.getId())
-                    .targetEmail(user.getEmail())
-                    .targetRole(user.getRoles().stream().map(Role::getCode).collect(Collectors.joining(",")))
-                    .actionType("LOCK_EXPIRED")
-                    .details("Hết thời hạn khoá tạm, hệ thống tự mở khoá tài khoản " + user.getFullName())
-                    .build());
-            log.info("Temporary lock expired for user {}", user.getId());
-        }
-        return due.size();
+        int released = userRepository.releaseExpiredLocks(LocalDateTime.now());
+        if (released > 0) log.info("Temporary lock expired for {} users", released);
+        return released;
     }
 
     private static boolean hasRole(User user, String code) {

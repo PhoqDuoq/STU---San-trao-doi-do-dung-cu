@@ -56,7 +56,7 @@ public class ListingCleanupService {
         List<Listing> purged = transaction.execute(tx -> {
             List<Listing> listings = find.get();
             for (Listing listing : listings) {
-                listing.getImages().size(); // nạp trước khi xoá để còn biết file video
+                listing.getImages().size(); // nạp trước khi xoá để còn biết file ảnh, video
                 historyRepository.deleteByListingId(listing.getId());
                 listingRepository.delete(listing);
             }
@@ -64,7 +64,7 @@ public class ListingCleanupService {
         });
         // Xoá file sau khi commit, và chỉ khi không tin nào khác còn dùng.
         purged.stream().flatMap(l -> l.getImages().stream()).map(ListingImage::getStorageKey)
-                .filter(ListingMediaService::isStoredVideoUrl)
+                .filter(ListingMediaService::isStoredUrl)
                 .filter(url -> !imageRepository.existsByStorageKey(url))
                 .forEach(mediaService::deleteIfStored);
         log.info("Cleanup removed {} listings", purged.size());

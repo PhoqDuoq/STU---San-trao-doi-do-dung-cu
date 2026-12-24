@@ -93,7 +93,7 @@ def b64url(raw):
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 def signup_token(email):
-    """Token đăng ký giống liên kết trong email xác minh (purpose=SIGNUP), ký bằng JWT_SECRET."""
+    """Token đăng ký giống token /signup/verify trả về (purpose=SIGNUP), ký bằng JWT_SECRET."""
     now = int(time.time())
     head = b64url(json.dumps({"alg": "HS256"}).encode())
     body = b64url(json.dumps({"email": email, "purpose": "SIGNUP", "iat": now, "exp": now + 900}).encode())
@@ -101,7 +101,7 @@ def signup_token(email):
     return f"{head}.{body}.{b64url(sig)}"
 
 def register_student(email, password):
-    """Đăng ký qua /signup/complete, bỏ bước mở email bằng token tự ký."""
+    """Đăng ký qua /signup/complete, bỏ bước nhập mã trong email bằng token tự ký."""
     return make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/signup/complete", {
         "token": signup_token(email),
         "phone": "0912345678",

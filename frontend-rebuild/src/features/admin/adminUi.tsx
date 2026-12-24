@@ -44,6 +44,7 @@ export function PageHeader({ description, actions }: { description?: ReactNode; 
 }
 
 /** Bộ lọc nằm trên URL (?status=, ?q=…) để Back và tải lại vẫn đúng; đổi bộ lọc không thêm mục lịch sử. */
+// Chỉ gọi một hàm set mỗi lần bấm: react-router không cộng dồn, lệnh sau ghi đè lệnh trước.
 export function useUrlParam(name: string, fallback = ''): [string, (v: string) => void] {
   const [params, setParams] = useSearchParams();
   const set = useCallback((v: string) => setParams((prev) => {

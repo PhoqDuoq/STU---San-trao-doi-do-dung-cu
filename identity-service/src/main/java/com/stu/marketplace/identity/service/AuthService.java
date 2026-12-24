@@ -7,7 +7,6 @@ import com.stu.marketplace.identity.dto.response.AuthResponse;
 import com.stu.marketplace.identity.dto.response.SignupProfileResponse;
 import com.stu.marketplace.identity.dto.response.UserProfileResponse;
 import com.stu.marketplace.identity.entity.*;
-import com.stu.marketplace.identity.repository.PasswordResetTokenRepository;
 import com.stu.marketplace.identity.repository.RefreshTokenRepository;
 import com.stu.marketplace.identity.repository.RoleRepository;
 import com.stu.marketplace.identity.repository.StudentDirectoryRepository;
@@ -27,6 +26,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
@@ -52,46 +52,66 @@ public class AuthService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
     private final EmailService emailService;
+    private final OtpService otpService;
     private final StudentDirectoryRepository studentDirectoryRepository;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final TransactionTemplate transaction;
 
-    /** Bước 1: gửi liên kết xác nhận tới email trường. Đăng ký bằng Google cũng đi qua đây. */
-    public Map<String, Object> startSignup(String rawEmail, String requestOrigin) {
+    /** Bước 1: gửi mã xác nhận tới email trường. Đăng ký bằng Google cũng đi qua đây. */
+    public Map<String, Object> startSignup(String rawEmail) {
         String email = rawEmail.trim().toLowerCase();
         rejectExistingEmail(email);
-        EmailService.EmailDispatchResult dispatch =
-                emailService.sendSignupEmail(email, tokenProvider.generateSignupToken(email), requestOrigin);
+        EmailService.EmailDispatchResult dispatch = otpService.send(email, EmailOtp.Purpose.SIGNUP);
         return Map.of("email", email, "sent", dispatch.sent(), "message", dispatch.message());
     }
 
-    /** Bước 2a: mở liên kết, trả họ tên/MSSV tra từ danh bạ sinh viên để hiển thị (chỉ đọc). */
-    public SignupProfileResponse signupProfile(String token) {
-        String email = signupEmail(token);
-        StudentDirectoryEntry student = lookupStudent(email);
-        return new SignupProfileResponse(email, student.getStudentCode(), student.getFullName());
+    /** Bước 2: đổi mã đúng lấy token đăng ký (15 phút) để điền hồ sơ. */
+    public String verifySignup(SignupVerifyRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        consumeOtp(email, EmailOtp.Purpose.SIGNUP, request.getCode());
+        return tokenProvider.generateSignupToken(email);
     }
 
-    /** Bước 2b: tạo tài khoản. Email đã được chứng minh qua liên kết nên tài khoản VERIFIED ngay. */
+    private void consumeOtp(String email, EmailOtp.Purpose purpose, String code) {
+        if (!otpService.consume(email, purpose, code)) {
+            throw new AppException(ErrorCode.INVALID_RESET_TOKEN,
+                    "Mã xác nhận không đúng hoặc đã hết hạn. Kiểm tra lại hoặc nhận mã mới.");
+        }
+    }
+
+    /** Bước 3a: trả MSSV (từ email) và họ tên nếu danh bạ sinh viên có; fullName = null thì người dùng tự nhập. */
+    public SignupProfileResponse signupProfile(String token) {
+        String email = signupEmail(token);
+        String studentCode = studentCodeOf(email);
+        return new SignupProfileResponse(email, studentCode, directoryName(studentCode));
+    }
+
+    /** Bước 3b: tạo tài khoản. Email đã được chứng minh qua mã xác nhận nên tài khoản VERIFIED ngay. */
     @Transactional
     public AuthResponse completeSignup(SignupCompleteRequest request) {
         String email = signupEmail(request.getToken());
         rejectExistingEmail(email);
-        StudentDirectoryEntry student = lookupStudent(email);
-        if (userRepository.existsByStudentCode(student.getStudentCode())) {
+        String studentCode = studentCodeOf(email);
+        if (userRepository.existsByStudentCode(studentCode)) {
             throw new AppException(ErrorCode.STUDENT_CODE_ALREADY_EXISTS);
+        }
+        // Tên trong danh bạ luôn thắng tên client gửi lên.
+        String fullName = directoryName(studentCode);
+        if (fullName == null) {
+            if (!StringUtils.hasText(request.getFullName())) throw new FieldException("fullName", "Full name cannot be blank");
+            fullName = request.getFullName().trim();
         }
         Role studentRole = roleRepository.findByCode("STUDENT")
                 .orElseGet(() -> roleRepository.save(Role.builder().code("STUDENT").name("Sinh viên STU").build()));
         User user = userRepository.save(User.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .fullName(student.getFullName())
-                .studentCode(student.getStudentCode())
+                .fullName(fullName)
+                .studentCode(studentCode)
                 .phone(request.getPhone().trim())
                 .birthDate(request.getBirthDate())
                 .citizenId(request.getCitizenId())
@@ -104,13 +124,12 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /** Đăng nhập Google: có tài khoản thì vào thẳng; chưa có thì gửi liên kết đăng ký (accessToken = null). */
-    @Transactional
-    public AuthResponse googleLogin(String idToken, String requestOrigin) {
+    /** Đăng nhập Google: có tài khoản thì vào thẳng; chưa có thì gửi mã đăng ký (accessToken = null). */
+    public AuthResponse googleLogin(String idToken) {
         String email = googleTokenVerifier.verifiedStudentEmail(idToken);
         Optional<User> existing = userRepository.findByEmail(email);
         if (existing.isEmpty()) {
-            Map<String, Object> sent = startSignup(email, requestOrigin);
+            Map<String, Object> sent = startSignup(email);
             return AuthResponse.builder()
                     .signupEmail(email)
                     .verificationEmailSent((Boolean) sent.get("sent"))
@@ -119,7 +138,7 @@ public class AuthService {
         }
         User user = existing.get();
         rejectInactive(user);
-        return issueTokens(user);
+        return transaction.execute(tx -> issueTokens(user));
     }
 
     /** Email đã ngừng hoạt động vẫn thuộc tài khoản cũ (dữ liệu không xoá), nên báo riêng thay vì "đã tồn tại". */
@@ -140,17 +159,18 @@ public class AuthService {
     private String signupEmail(String token) {
         String email = tokenProvider.getSignupEmail(token);
         if (email == null) {
-            throw new AppException(ErrorCode.INVALID_RESET_TOKEN, "Liên kết đăng ký không hợp lệ hoặc đã hết hạn. Hãy gửi lại liên kết.");
+            throw new AppException(ErrorCode.INVALID_RESET_TOKEN, "Phiên đăng ký đã hết hạn. Hãy nhận mã mới.");
         }
         return email;
     }
 
     // Email trường có dạng MSSV@student.stu.edu.vn nên MSSV = phần trước @.
-    private StudentDirectoryEntry lookupStudent(String email) {
-        String studentCode = email.substring(0, email.indexOf('@')).toUpperCase();
-        return studentDirectoryRepository.findById(studentCode)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND,
-                        "Không tìm thấy hồ sơ sinh viên của email này. Liên hệ phòng Công tác sinh viên."));
+    private static String studentCodeOf(String email) {
+        return email.substring(0, email.indexOf('@')).toUpperCase();
+    }
+
+    private String directoryName(String studentCode) {
+        return studentDirectoryRepository.findById(studentCode).map(StudentDirectoryEntry::getFullName).orElse(null);
     }
 
     // shortcut: giữ cứng tối đa 5 phiên mỗi người; đưa vào cấu hình nếu cần đổi theo vai trò.
@@ -189,7 +209,7 @@ public class AuthService {
                 .build();
     }
 
-    @Transactional
+    /** Không @Transactional: băm mật khẩu mất ~70ms, giữ kết nối DB suốt lúc đó thì đông người đăng nhập là nghẽn cả service. */
     public AuthResponse login(LoginRequest request) {
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -200,10 +220,12 @@ public class AuthService {
             );
 
             UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-            User user = userRepository.findById(principal.getId())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-            rejectInactive(user);
-            return issueTokens(user);
+            return transaction.execute(tx -> {
+                User user = userRepository.findById(principal.getId())
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+                rejectInactive(user);
+                return issueTokens(user);
+            });
         } catch (BadCredentialsException e) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         } catch (LockedException | DisabledException e) {
@@ -251,63 +273,27 @@ public class AuthService {
         else refreshTokenRepository.revokeAllUserTokens(userId);
     }
 
-    @Transactional
-    public String forgotPassword(ForgotPasswordRequest request, String requestOrigin) {
+    /** Không báo cho người gọi biết email có tồn tại hay không. */
+    public void forgotPassword(ForgotPasswordRequest request) {
         Optional<User> userOpt = userRepository.findByEmail(request.getEmail().trim().toLowerCase());
-        if (userOpt.isEmpty()) {
-            log.info("Password reset requested for non-existent email: {}", request.getEmail());
-            return null;
+        if (userOpt.isEmpty() || userOpt.get().getAccountStatus() != AccountStatus.ACTIVE) {
+            log.info("Password reset requested for unknown or non-active email: {}", request.getEmail());
+            return;
         }
-
         User user = userOpt.get();
-        if (user.getAccountStatus() != AccountStatus.ACTIVE) {
-            log.info("Password reset requested for non-active user: {}", user.getEmail());
-            return null;
+        if (!otpService.send(user.getEmail(), EmailOtp.Purpose.RESET_PASSWORD).sent()) {
+            log.warn("Password reset code was not sent for user ID {}", user.getId());
         }
-
-        // Rate limiting check: reject if a reset token was requested within the last 2 minutes
-        Optional<PasswordResetToken> recentTokenOpt = passwordResetTokenRepository
-                .findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(user.getId());
-        if (recentTokenOpt.isPresent() && recentTokenOpt.get().getCreatedAt().isAfter(LocalDateTime.now().minusMinutes(2))) {
-            log.warn("Rate limit: Password reset requested too soon for user: {}", user.getEmail());
-            return null;
-        }
-
-        String rawToken = tokenProvider.generateRawRefreshToken();
-        PasswordResetToken resetToken = PasswordResetToken.builder()
-                .user(user)
-                .tokenHash(tokenProvider.hashToken(rawToken))
-                .expiresAt(LocalDateTime.now().plusHours(1))
-                .build();
-
-        passwordResetTokenRepository.save(resetToken);
-        EmailService.EmailDispatchResult dispatch =
-                emailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), rawToken, requestOrigin);
-        if (!dispatch.sent()) {
-            // Do not leave a live token or apply the resend cooldown when no email was delivered.
-            resetToken.setUsedAt(LocalDateTime.now());
-            passwordResetTokenRepository.save(resetToken);
-            log.warn("Password reset email could not be delivered for user ID {}", user.getId());
-        }
-        return rawToken;
     }
 
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        String tokenHash = tokenProvider.hashToken(request.getToken());
-        PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenHashAndUsedAtIsNull(tokenHash)
-                .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+        String email = request.getEmail().trim().toLowerCase();
+        consumeOtp(email, EmailOtp.Purpose.RESET_PASSWORD, request.getCode());
 
-        if (resetToken.isExpired()) {
-            throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
-        }
-
-        User user = resetToken.getUser();
+        User user = userRepository.findByEmail(email).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
-
-        resetToken.setUsedAt(LocalDateTime.now());
-        passwordResetTokenRepository.save(resetToken);
 
         // Invalidate all existing refresh tokens
         refreshTokenRepository.revokeAllUserTokens(user.getId());

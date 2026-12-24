@@ -5,10 +5,12 @@ import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.identity.dto.request.ChangePasswordRequest;
 import com.stu.marketplace.identity.dto.request.LoginRequest;
 import com.stu.marketplace.identity.dto.request.RefreshTokenRequest;
+import com.stu.marketplace.identity.dto.request.ResetPasswordRequest;
 import com.stu.marketplace.identity.dto.request.SignupCompleteRequest;
+import com.stu.marketplace.identity.dto.request.SignupVerifyRequest;
 import com.stu.marketplace.identity.dto.response.AuthResponse;
 import com.stu.marketplace.identity.entity.*;
-import com.stu.marketplace.identity.repository.PasswordResetTokenRepository;
+import com.stu.marketplace.identity.exception.FieldException;
 import com.stu.marketplace.identity.repository.RefreshTokenRepository;
 import com.stu.marketplace.identity.repository.RoleRepository;
 import com.stu.marketplace.identity.repository.StudentDirectoryRepository;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -29,6 +32,7 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -56,7 +60,7 @@ class AuthServiceTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
-    private PasswordResetTokenRepository passwordResetTokenRepository;
+    private OtpService otpService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -75,6 +79,9 @@ class AuthServiceTest {
 
     @Mock
     private GoogleTokenVerifier googleTokenVerifier;
+
+    @Spy
+    private TransactionTemplate transaction = new TransactionTemplate(mock());
 
     @InjectMocks
     private AuthService authService;
@@ -118,7 +125,7 @@ class AuthServiceTest {
         when(tokenProvider.generateRawRefreshToken()).thenReturn("raw_refresh_token");
         when(tokenProvider.hashToken(anyString())).thenReturn("hashed_refresh_token");
 
-        AuthResponse response = authService.completeSignup(new SignupCompleteRequest("signup_token", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8"));
+        AuthResponse response = authService.completeSignup(new SignupCompleteRequest("signup_token", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8", "Tên Giả"));
 
         assertEquals("access_token_jwt", response.getAccessToken());
         assertEquals("Nguyen Van A", response.getUser().getFullName());
@@ -135,46 +142,83 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Signup is refused when the student is not in the directory, or the link is invalid")
-    void testCompleteSignup_UnknownStudentOrBadToken() {
+    @DisplayName("Signup is refused when the token is invalid, or the name is missing and the directory has none")
+    void testCompleteSignup_BadTokenOrMissingName() {
         when(tokenProvider.getSignupEmail("bad")).thenReturn(null);
         assertEquals(ErrorCode.INVALID_RESET_TOKEN, assertThrows(AppException.class,
-                () -> authService.completeSignup(new SignupCompleteRequest("bad", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8"))).getErrorCode());
+                () -> authService.completeSignup(new SignupCompleteRequest("bad", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8", null))).getErrorCode());
 
         when(tokenProvider.getSignupEmail("ok")).thenReturn("dh59999999@student.stu.edu.vn");
         when(studentDirectoryRepository.findById("DH59999999")).thenReturn(Optional.empty());
-        assertEquals(ErrorCode.USER_NOT_FOUND, assertThrows(AppException.class,
-                () -> authService.completeSignup(new SignupCompleteRequest("ok", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8"))).getErrorCode());
+        assertEquals("fullName", assertThrows(FieldException.class,
+                () -> authService.completeSignup(new SignupCompleteRequest("ok", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8", null))).getField());
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Signup link is not sent for an email that already has an account")
-    void testStartSignup_DuplicateEmail() {
-        when(userRepository.findByEmail("dh52001234@student.stu.edu.vn")).thenReturn(Optional.of(sampleUser));
-
-        AppException ex = assertThrows(AppException.class, () -> authService.startSignup(" DH52001234@student.stu.edu.vn ", null));
-        assertEquals(ErrorCode.USER_ALREADY_EXISTS, ex.getErrorCode());
-        verifyNoInteractions(emailService);
+    @DisplayName("A student missing from the directory signs up with the typed name; student code still comes from the email")
+    void testCompleteSignup_NotInDirectory() {
+        when(tokenProvider.getSignupEmail("ok")).thenReturn("dh59999999@student.stu.edu.vn");
+        when(studentDirectoryRepository.findById("DH59999999")).thenReturn(Optional.empty());
+        when(roleRepository.findByCode("STUDENT")).thenReturn(Optional.of(studentRole));
+        when(userRepository.save(any(User.class))).thenReturn(sampleUser);
+        authService.completeSignup(new SignupCompleteRequest("ok", "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ", " Trần Thị Mới "));
+        verify(userRepository).save(argThat(u -> u.getFullName().equals("Trần Thị Mới") && u.getStudentCode().equals("DH59999999")));
     }
 
     @Test
-    @DisplayName("Google sign-in: existing active user gets tokens, new email gets a signup link, banned user is refused")
+    @DisplayName("Signup code is not sent for an email that already has an account")
+    void testStartSignup_DuplicateEmail() {
+        when(userRepository.findByEmail("dh52001234@student.stu.edu.vn")).thenReturn(Optional.of(sampleUser));
+
+        AppException ex = assertThrows(AppException.class, () -> authService.startSignup(" DH52001234@student.stu.edu.vn "));
+        assertEquals(ErrorCode.USER_ALREADY_EXISTS, ex.getErrorCode());
+        verifyNoInteractions(otpService);
+    }
+
+    @Test
+    @DisplayName("Signup token is issued only for a correct code")
+    void testVerifySignup() {
+        String email = "dh52001234@student.stu.edu.vn";
+        when(otpService.consume(email, EmailOtp.Purpose.SIGNUP, "123456")).thenReturn(true);
+        when(tokenProvider.generateSignupToken(email)).thenReturn("signup_token");
+        assertEquals("signup_token", authService.verifySignup(new SignupVerifyRequest(" DH52001234@student.stu.edu.vn ", "123456")));
+
+        AppException ex = assertThrows(AppException.class, () -> authService.verifySignup(new SignupVerifyRequest(email, "000000")));
+        assertEquals(ErrorCode.INVALID_RESET_TOKEN, ex.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("Password reset: wrong code changes nothing, correct code sets the password and ends every session")
+    void testResetPassword() {
+        ResetPasswordRequest request = new ResetPasswordRequest(" Student@stu.edu.vn", "123456", "NewPassword1");
+        assertEquals(ErrorCode.INVALID_RESET_TOKEN, assertThrows(AppException.class, () -> authService.resetPassword(request)).getErrorCode());
+        verifyNoInteractions(userRepository, refreshTokenRepository);
+
+        when(otpService.consume("student@stu.edu.vn", EmailOtp.Purpose.RESET_PASSWORD, "123456")).thenReturn(true);
+        when(userRepository.findByEmail("student@stu.edu.vn")).thenReturn(Optional.of(sampleUser));
+        when(passwordEncoder.encode("NewPassword1")).thenReturn("new_hash");
+        authService.resetPassword(request);
+        assertEquals("new_hash", sampleUser.getPasswordHash());
+        verify(refreshTokenRepository).revokeAllUserTokens(1L);
+    }
+
+    @Test
+    @DisplayName("Google sign-in: existing active user gets tokens, new email gets a signup code, banned user is refused")
     void testGoogleLogin() {
         when(googleTokenVerifier.verifiedStudentEmail("g")).thenReturn("dh52001234@student.stu.edu.vn");
         when(userRepository.findByEmail("dh52001234@student.stu.edu.vn")).thenReturn(Optional.of(sampleUser));
         when(tokenProvider.generateAccessToken(any(UserPrincipal.class), any())).thenReturn("access_token_jwt");
         when(tokenProvider.generateRawRefreshToken()).thenReturn("raw_refresh_token");
         when(tokenProvider.hashToken(anyString())).thenReturn("hashed_refresh_token");
-        assertEquals("access_token_jwt", authService.googleLogin("g", null).getAccessToken());
+        assertEquals("access_token_jwt", authService.googleLogin("g").getAccessToken());
 
         sampleUser.setAccountStatus(AccountStatus.SUSPENDED);
-        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, assertThrows(AppException.class, () -> authService.googleLogin("g", null)).getErrorCode());
+        assertEquals(ErrorCode.ACCOUNT_SUSPENDED, assertThrows(AppException.class, () -> authService.googleLogin("g")).getErrorCode());
 
         when(userRepository.findByEmail("dh52001234@student.stu.edu.vn")).thenReturn(Optional.empty());
-        when(tokenProvider.generateSignupToken("dh52001234@student.stu.edu.vn")).thenReturn("signup_token");
-        when(emailService.sendSignupEmail("dh52001234@student.stu.edu.vn", "signup_token", null)).thenReturn(new EmailService.EmailDispatchResult(true, "sent"));
-        AuthResponse pending = authService.googleLogin("g", null);
+        when(otpService.send("dh52001234@student.stu.edu.vn", EmailOtp.Purpose.SIGNUP)).thenReturn(new EmailService.EmailDispatchResult(true, "sent"));
+        AuthResponse pending = authService.googleLogin("g");
         assertNull(pending.getAccessToken());
         assertEquals("dh52001234@student.stu.edu.vn", pending.getSignupEmail());
     }
@@ -280,7 +324,7 @@ class AuthServiceTest {
         sampleUser.setAccountStatus(AccountStatus.DELETED);
         when(googleTokenVerifier.verifiedStudentEmail("g")).thenReturn("student@stu.edu.vn");
         when(userRepository.findByEmail("student@stu.edu.vn")).thenReturn(Optional.of(sampleUser));
-        assertEquals(ErrorCode.ACCOUNT_DEACTIVATED, assertThrows(AppException.class, () -> authService.googleLogin("g", null)).getErrorCode());
+        assertEquals(ErrorCode.ACCOUNT_DEACTIVATED, assertThrows(AppException.class, () -> authService.googleLogin("g")).getErrorCode());
 
         when(tokenProvider.hashToken("old")).thenReturn("old_hash");
         when(refreshTokenRepository.findByTokenHashAndRevokedAtIsNull("old_hash")).thenReturn(Optional.of(
@@ -288,7 +332,7 @@ class AuthServiceTest {
         assertEquals(ErrorCode.ACCOUNT_DEACTIVATED, assertThrows(AppException.class,
                 () -> authService.refreshToken(new RefreshTokenRequest("old"))).getErrorCode());
 
-        AppException signup = assertThrows(AppException.class, () -> authService.startSignup("student@stu.edu.vn", null));
+        AppException signup = assertThrows(AppException.class, () -> authService.startSignup("student@stu.edu.vn"));
         assertTrue(signup.getMessage().contains("đã ngừng hoạt động"));
         verifyNoInteractions(emailService);
     }

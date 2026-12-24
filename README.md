@@ -143,7 +143,7 @@ Sao chép `.env.example` thành `.env` tại thư mục gốc và điền thông
 Copy-Item .env.example .env
 ```
 
-Đăng ký dùng liên kết xác nhận gửi tới email trường; họ tên/MSSV được tra trong bảng `student_directory` (seeder tạo sẵn `DH52200001`–`DH52200003` để thử, danh sách thật do phòng CTSV nhập). Chưa cấu hình SMTP thì liên kết đăng ký được in ra log của identity-service. Đăng nhập Google cần `GOOGLE_CLIENT_ID` (backend) và `VITE_GOOGLE_CLIENT_ID` (frontend).
+Đăng ký và quên mật khẩu dùng mã 6 số gửi tới email (DB đang chạy cần chạy `docs/database/migrations/2026-12-24_email_otps.sql` một lần); MSSV lấy từ email, họ tên tra trong bảng `student_directory`, chưa có thì sinh viên tự nhập (seeder tạo sẵn `DH52200001`–`DH52200003` để thử, danh sách thật do phòng CTSV nhập). Chưa cấu hình SMTP thì mã được in ra log của identity-service. Đăng nhập Google cần `GOOGLE_CLIENT_ID` (backend) và `VITE_GOOGLE_CLIENT_ID` (frontend).
 
 Redis là tuỳ chọn, chỉ cần khi chạy nhiều bản `interaction-service` (để chat báo tin giữa các bản). Chạy Redis bằng Docker rồi đặt `REDIS_HOST=localhost` trong `.env`; để trống thì không dùng:
 
@@ -162,6 +162,15 @@ mysql -u root -p < docs/database/stu_transaction_db.sql
 mysql -u root -p < docs/database/stu_moderation_db.sql
 mysql -u root -p < docs/database/stu_billing_db.sql
 ```
+
+Sau đó nạp 2 stored procedure và 1 function (bắt buộc, kể cả với DB đang chạy; thiếu thì lượt xem tin, tự mở khoá tạm và thống kê tin đăng sẽ báo lỗi):
+
+```powershell
+mysql -u root -p < docs/database/migrations/2026-12-24_stored_routines.sql
+mysql -u root -p < docs/database/migrations/2026-12-24_listing_newest_index.sql
+```
+
+Ảnh tin đăng nằm trong `uploads/listing-media` (không nằm trong database, không lên git): chuyển máy thì chép cả thư mục `uploads`. DB cũ còn ảnh base64 thì chuyển ra file bằng `scripts/MoveListingImages.java` (cách chạy ghi ở đầu file).
 
 ### Bước 3: Biên dịch và khởi chạy Backend
 Đóng gói các module backend:

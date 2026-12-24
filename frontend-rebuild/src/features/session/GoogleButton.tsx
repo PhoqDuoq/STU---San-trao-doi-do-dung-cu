@@ -53,7 +53,7 @@ export function GoogleButton({
     const render = () => {
       const id = gsi();
       if (!id || !box.current) return;
-      id.initialize({ client_id: CLIENT_ID, callback: (r: { credential: string }) => handle.current(r.credential) });
+      id.initialize({ client_id: CLIENT_ID, hd: 'student.stu.edu.vn', callback: (r: { credential: string }) => handle.current(r.credential) });
       id.renderButton(box.current, {
         text,
         width: Math.min(box.current.offsetWidth || 380, 400),

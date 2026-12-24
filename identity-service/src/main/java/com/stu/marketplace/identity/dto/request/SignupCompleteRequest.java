@@ -9,7 +9,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 
-/** Chỉ nhận token + thông tin người dùng tự nhập; họ tên/MSSV lấy từ danh bạ sinh viên ở server. */
+/** Token + thông tin người dùng tự nhập. MSSV luôn lấy từ email; fullName chỉ dùng khi danh bạ sinh viên chưa có tên. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -37,4 +37,7 @@ public class SignupCompleteRequest {
     @NotBlank(message = "Nhập địa chỉ thường trú.")
     @Size(max = 500, message = "Địa chỉ tối đa 500 ký tự.")
     private String permanentAddress;
+
+    @Size(max = 150, message = "Full name cannot exceed 150 characters")
+    private String fullName;
 }

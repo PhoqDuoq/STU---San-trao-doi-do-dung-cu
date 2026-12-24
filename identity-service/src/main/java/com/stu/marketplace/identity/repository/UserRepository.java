@@ -34,9 +34,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("update User u set u.lastActiveAt = :at where u.id = :id")
     int touchLastActive(@Param("id") Long id, @Param("at") LocalDateTime at);
 
-    /** Khoá tạm đã quá hạn; khoá vĩnh viễn và khoá không thời hạn có locked_until null nên không khớp. */
-    @Query("select u from User u where u.accountStatus = com.stu.marketplace.identity.entity.AccountStatus.LOCKED and u.lockedUntil <= :now")
-    List<User> findExpiredTemporaryLocks(@Param("now") LocalDateTime now);
+    /** Mở khoá tạm đã quá hạn kèm nhật ký, trả về số tài khoản; định nghĩa ở docs/database/migrations/2026-12-24_stored_routines.sql. */
+    @Query(value = "CALL sp_release_expired_locks(:now)", nativeQuery = true)
+    int releaseExpiredLocks(@Param("now") LocalDateTime now);
 
     /** Bị khoá vĩnh viễn từ trước thời điểm này. */
     @Query("select u from User u where u.accountStatus = com.stu.marketplace.identity.entity.AccountStatus.LOCKED and u.permanentlyLockedAt < :before order by u.permanentlyLockedAt")

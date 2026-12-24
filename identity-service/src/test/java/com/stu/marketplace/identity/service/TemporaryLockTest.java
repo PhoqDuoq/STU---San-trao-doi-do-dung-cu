@@ -2,7 +2,6 @@ package com.stu.marketplace.identity.service;
 
 import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.identity.dto.response.UserProfileResponse;
-import com.stu.marketplace.identity.entity.AccountAuditLog;
 import com.stu.marketplace.identity.entity.AccountStatus;
 import com.stu.marketplace.identity.entity.Role;
 import com.stu.marketplace.identity.entity.User;
@@ -49,18 +48,11 @@ class TemporaryLockTest {
     }
 
     @Test
-    void sevenDayLockSetsExpiryAndReleasesWhenDue() {
+    void sevenDayLockSetsExpiry() {
         service.toggleUserStatus(5L, false, "Spam", false, 7, 1L, "mod@stu.test");
         assertEquals(AccountStatus.LOCKED, student.getAccountStatus());
         assertTrue(student.getLockedUntil().isAfter(LocalDateTime.now().plusDays(6)));
         assertNull(student.getPermanentlyLockedAt());
-
-        student.setLockedUntil(LocalDateTime.now().minusMinutes(1)); // đã quá hạn
-        when(userRepository.findExpiredTemporaryLocks(any())).thenReturn(List.of(student));
-        assertEquals(1, service.releaseExpiredLocks());
-        assertEquals(AccountStatus.ACTIVE, student.getAccountStatus());
-        assertNull(student.getLockedUntil());
-        verify(auditLogRepository).save(argThat((AccountAuditLog l) -> "LOCK_EXPIRED".equals(l.getActionType()) && l.getTargetUserId() == 5L));
     }
 
     @Test

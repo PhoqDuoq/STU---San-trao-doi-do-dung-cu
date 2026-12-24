@@ -35,11 +35,13 @@ public interface ListingStatusHistoryRepository extends JpaRepository<ListingSta
             + " group by h.actorId")
     List<Object[]> countReviewsByActor(@Param("since") LocalDateTime since);
 
-    /** [Long categoryId, String toStatus, Long]. */
-    @Query("select h.listing.category.id, h.toStatus, count(h) from ListingStatusHistory h"
+    /** [Long rootCategoryId, String toStatus, Long]. */
+    @Query("select function('fn_root_category', t.categoryId), t.toStatus, sum(t.total) from ("
+            + "select h.listing.category.id as categoryId, h.toStatus as toStatus, count(h) as total from ListingStatusHistory h"
             + " where h.fromStatus = 'PENDING_REVIEW' and h.toStatus in ('PUBLISHED', 'REJECTED') and h.createdAt >= :since"
-            + " group by h.listing.category.id, h.toStatus")
-    List<Object[]> countReviewsByCategory(@Param("since") LocalDateTime since);
+            + " group by h.listing.category.id, h.toStatus) t"
+            + " group by function('fn_root_category', t.categoryId), t.toStatus")
+    List<Object[]> countReviewsByRootCategory(@Param("since") LocalDateTime since);
 
     /** Việc nhân sự làm trên tin: duyệt, từ chối, gỡ (không gồm người bán tự ẩn/hiện hay hệ thống ẩn khi ngừng tài khoản). */
     @Query(value = "select h from ListingStatusHistory h join fetch h.listing where " + STAFF_ACTION + " order by h.createdAt desc, h.id desc",

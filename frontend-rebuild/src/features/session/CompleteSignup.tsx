@@ -5,18 +5,19 @@ import { publicApi, type Envelope } from '@/shared/api';
 import { saveSession, type AuthResult } from './client';
 import { fieldMessage, registrationError } from './registerContract';
 
-type Profile = { email: string; studentCode: string; fullName: string };
-type Field = 'phone' | 'birthDate' | 'citizenId' | 'permanentAddress' | 'password' | 'confirm' | 'terms';
+type Profile = { email: string; studentCode: string; fullName: string | null };
+type Field = 'fullName' | 'phone' | 'birthDate' | 'citizenId' | 'permanentAddress' | 'password' | 'confirm' | 'terms';
 const strength = (v: string) =>
   !v ? 0 : v.length < 6 ? 1 : v.length >= 10 && /\d/.test(v) && /[^\da-z]/i.test(v) ? 3 : 2;
 
-// Đăng ký bước 2 (mở từ liên kết trong email): họ tên + MSSV do máy chủ tra từ hồ sơ trường, chỉ đọc.
+// Đăng ký bước 2 (sau khi nhập đúng mã trong email): MSSV lấy từ email; họ tên chỉ đọc nếu danh bạ trường có, không thì tự nhập.
 export function CompleteSignupPage() {
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [citizenId, setCitizenId] = useState('');
@@ -29,6 +30,7 @@ export function CompleteSignupPage() {
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const refs = {
+    fullName: useRef<HTMLInputElement>(null),
     phone: useRef<HTMLInputElement>(null),
     birthDate: useRef<HTMLInputElement>(null),
     citizenId: useRef<HTMLInputElement>(null),
@@ -43,7 +45,7 @@ export function CompleteSignupPage() {
   }, []);
   useEffect(() => {
     if (!token) {
-      setLoadError('Liên kết đăng ký không hợp lệ. Hãy gửi lại liên kết.');
+      setLoadError('Bạn cần xác nhận email trước khi hoàn tất hồ sơ.');
       return;
     }
     let active = true;
@@ -61,6 +63,7 @@ export function CompleteSignupPage() {
   }, [token]);
 
   const check = (): Partial<Record<Field, string>> => ({
+    fullName: profile?.fullName ? undefined : fieldMessage('fullName', fullName) || undefined,
     phone: fieldMessage('phone', phone) || (!phone.trim() ? 'Nhập số điện thoại.' : undefined),
     birthDate: fieldMessage('birthDate', birthDate) || undefined,
     citizenId: fieldMessage('citizenId', citizenId) || undefined,
@@ -71,7 +74,7 @@ export function CompleteSignupPage() {
   });
   const blur = (name: Field) => () => {
     const msg = check()[name];
-    if (msg && (name === 'terms' || { phone, birthDate, citizenId, permanentAddress, password, confirm }[name]))
+    if (msg && (name === 'terms' || { fullName, phone, birthDate, citizenId, permanentAddress, password, confirm }[name]))
       setErrors(e => ({ ...e, [name]: msg }));
   };
   const described = (name: Field) => (errors[name] ? `signup-${name}-error` : undefined);
@@ -91,7 +94,7 @@ export function CompleteSignupPage() {
           {loadError}
         </p>
         <Link className="button" to="/register">
-          Gửi lại liên kết
+          Nhận mã mới
         </Link>
       </div>
     );
@@ -99,7 +102,7 @@ export function CompleteSignupPage() {
     return (
       <div className="auth-stack" role="status">
         <h1>Hoàn tất hồ sơ</h1>
-        <p className="auth-muted">Đang mở liên kết…</p>
+        <p className="auth-muted">Đang tải hồ sơ…</p>
       </div>
     );
 
@@ -114,7 +117,7 @@ export function CompleteSignupPage() {
         setErrors(invalid);
         setError('');
         const first = (
-          ['phone', 'birthDate', 'citizenId', 'permanentAddress', 'password', 'confirm', 'terms'] as Field[]
+          ['fullName', 'phone', 'birthDate', 'citizenId', 'permanentAddress', 'password', 'confirm', 'terms'] as Field[]
         ).find(name => invalid[name]);
         if (first) {
           refs[first].current?.focus();
@@ -124,6 +127,7 @@ export function CompleteSignupPage() {
         try {
           const { data } = await publicApi.post<Envelope<AuthResult>>('/api/v1/auth/signup/complete', {
             token,
+            ...(!profile.fullName && { fullName: fullName.trim() }),
             phone: phone.trim(),
             birthDate,
             citizenId: citizenId.trim(),
@@ -154,11 +158,26 @@ export function CompleteSignupPage() {
         Đã xác nhận <b>{profile.email}</b>
       </p>
       <div className="input-group">
-        <label htmlFor="signup-name">Họ và tên</label>
-        <div className="input-control-wrap auth-locked">
+        <label htmlFor="signup-fullName">Họ và tên {!profile.fullName && <span className="req">*</span>}</label>
+        <div className={`input-control-wrap${profile.fullName ? ' auth-locked' : ''}`}>
           <User size={18} className="input-icon" aria-hidden="true" />
-          <input id="signup-name" readOnly value={profile.fullName} />
+          <input
+            id="signup-fullName"
+            ref={refs.fullName}
+            autoComplete="name"
+            maxLength={150}
+            readOnly={!!profile.fullName}
+            value={profile.fullName || fullName}
+            aria-invalid={!!errors.fullName}
+            aria-describedby={described('fullName')}
+            onChange={e => {
+              setFullName(e.target.value);
+              setErrors(x => ({ ...x, fullName: undefined }));
+            }}
+            onBlur={blur('fullName')}
+          />
         </div>
+        {message('fullName')}
       </div>
       <div className="input-group">
         <label htmlFor="signup-code">Mã số sinh viên</label>

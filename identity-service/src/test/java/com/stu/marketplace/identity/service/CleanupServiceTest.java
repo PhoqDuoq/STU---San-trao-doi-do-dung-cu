@@ -26,7 +26,7 @@ class CleanupServiceTest {
     private final CleanupSettingRepository settings = mock();
     private final ListingCleanupClient listings = mock();
     private final TransactionTemplate tx = new TransactionTemplate(mock());
-    private final CleanupService service = new CleanupService(users, mock(), mock(), mock(), logs, settings, listings, mock(), tx);
+    private final CleanupService service = new CleanupService(users, mock(), mock(), logs, settings, listings, mock(), tx);
 
     @BeforeEach
     void setUp() {

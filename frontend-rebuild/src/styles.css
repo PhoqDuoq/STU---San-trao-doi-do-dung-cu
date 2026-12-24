@@ -101,6 +101,7 @@ img, svg { max-width: 100%; }
 .category-menu { position: relative; flex-shrink: 0; }
 .category-popover {
   position: absolute;
+  z-index: 50;
   top: calc(100% + 20px);
   left: 0;
   width: 360px;
@@ -115,9 +116,22 @@ img, svg { max-width: 100%; }
 }
 .category-popover a { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 10px 12px; font-size: 14px; border-radius: 6px; }
 .category-popover a:hover { background: #edf3f0; }
-.category-popover a>svg:last-child { margin-left: auto; }
+.category-popover a>svg+svg { margin-left: auto; }
 .category-children { margin-left: 22px; border-left: 1px solid var(--border); }
 .category-popover p { padding: 12px; font-size: 14px; }
+.category-popover .category-title { padding: 8px 12px; font-weight: 700; }
+.category-children p { color: var(--muted); }
+@media (max-width: 760px) {
+  .category-children:has(p) { display: none; }
+}
+/* Màn rộng: danh mục gốc ở nửa trái, danh mục con của mục đang chọn ở nửa phải (theo demo/marketplace) */
+@media (min-width: 761px) {
+  .category-popover { width: 620px; }
+  .category-popover > * { width: 50%; }
+  .category-family.active > a { background: var(--canvas); }
+  .category-children { display: none; position: absolute; top: 52px; right: 12px; bottom: 12px; left: 50%; margin: 0; padding-left: 8px; overflow-y: auto; }
+  .category-family.active .category-children { display: block; }
+}
 .hero {
   background: linear-gradient(135deg,#fff9ef 0%,#fff3d3 50%,#fffefc 100%);
   height: 213px;

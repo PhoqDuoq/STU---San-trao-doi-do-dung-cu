@@ -131,14 +131,15 @@ class ConversationServiceTest {
     void testGetMyConversations_Success() {
         Page<Conversation> page = new PageImpl<>(List.of(sampleConversation), PageRequest.of(0, 10), 1);
         when(conversationRepository.findByUserParticipation(eq(10L), any())).thenReturn(page);
-        when(messageRepository.findTopByConversationIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(sampleMessage));
-        when(messageRepository.countUnreadMessagesByConversation(1L, 10L)).thenReturn(0L);
+        when(messageRepository.findLastOfEach(List.of(1L))).thenReturn(List.of(sampleMessage));
+        when(messageRepository.countUnreadOfEach(List.of(1L), 10L)).thenReturn(List.<Object[]>of(new Object[]{1L, 2L}));
 
         PagedResponse<ConversationResponse> response = conversationService.getMyConversations(10L, 0, 10);
 
         assertThat(response.getContent()).hasSize(1);
         assertThat(response.getContent().get(0).getLastMessage()).isNotNull();
         assertThat(response.getContent().get(0).getLastMessage().getContent()).isEqualTo("Hello, I am interested!");
+        assertThat(response.getContent().get(0).getUnreadCount()).isEqualTo(2L);
     }
 
     @Test

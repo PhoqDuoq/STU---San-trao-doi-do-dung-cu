@@ -64,7 +64,7 @@ public class ListingSecuritySuiteTest {
     void setUp() {
         tokenValidator = new JwtTokenValidator(secret);
         categoryService = new CategoryService(categoryRepository);
-        listingService = new ListingService(listingRepository, categoryRepository, historyRepository, categoryService, org.mockito.Mockito.mock(com.stu.marketplace.listing.service.KeywordGuard.class), org.mockito.Mockito.mock(com.stu.marketplace.listing.service.ListingFeeClient.class));
+        listingService = new ListingService(listingRepository, categoryRepository, historyRepository, categoryService, org.mockito.Mockito.mock(com.stu.marketplace.listing.service.KeywordGuard.class), org.mockito.Mockito.mock(com.stu.marketplace.listing.service.ListingFeeClient.class), org.mockito.Mockito.mock(com.stu.marketplace.listing.service.ListingMediaService.class));
 
         category = Category.builder().id(1L).name("Sách").slug("sach").isActive(true).build();
 

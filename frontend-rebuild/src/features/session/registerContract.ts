@@ -32,8 +32,7 @@ export function registrationError(cause: unknown): { message: string; field?: ke
   }
   if (data.code === 1002) return { field: 'email', message: 'Email đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.' };
   if (data.code === 1009) return { field: 'studentCode', message: 'Mã sinh viên đã được đăng ký. Kiểm tra lại thông tin.' };
-  if (data.code === 1012) return { message: 'Liên kết đăng ký không hợp lệ hoặc đã hết hạn. Hãy gửi lại liên kết.' };
-  if (data.code === 1001) return { message: 'Không tìm thấy hồ sơ sinh viên của email này. Liên hệ phòng Công tác sinh viên.' };
+  if (data.code === 1012) return { message: 'Mã xác nhận không đúng hoặc đã hết hạn. Kiểm tra lại hoặc nhận mã mới.' };
   if (cause.response?.status === 400 && data.data && typeof data.data === 'object') {
     const fields: Partial<Record<keyof RegisterValues, string>> = {};
     for (const key of ['fullName', 'email', 'password', 'studentCode', 'phone', 'birthDate', 'citizenId', 'permanentAddress'] as const) {
