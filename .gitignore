@@ -82,6 +82,7 @@ playwright-report/
 *.sql.gz
 ~$*
 .agents/
+.claude/
 hinh anh/
 demo/
 docs/*
