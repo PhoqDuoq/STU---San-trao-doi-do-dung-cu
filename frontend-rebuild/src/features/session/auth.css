@@ -70,7 +70,8 @@
 .auth-center { text-align: center; justify-items: center; }
 .auth-badge { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: #e7f4ec; color: #2f7a48; }
 .auth-muted { color: var(--a-muted); font-size: 14.5px; }
-.auth-center .button { width: 100%; }
+.auth-center :is(.button, .input-group, .register-submit-btn) { width: 100%; }
+.auth-center .input-group { text-align: left; }
 .auth-verified { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 10px 14px; border-radius: 12px; background: #e7f4ec; color: #2f7a48; font-size: 13.5px; }
 .auth-verified b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-body .auth-locked input { background: rgba(246,248,251,.85); border-style: dashed; border-color: var(--a-line); font-weight: 600; cursor: default; }

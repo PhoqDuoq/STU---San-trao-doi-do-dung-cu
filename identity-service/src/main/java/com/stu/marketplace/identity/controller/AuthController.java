@@ -30,10 +30,14 @@ public class AuthController {
 
     @PostMapping("/signup/start")
     public ResponseEntity<ApiResponse<Map<String, Object>>> startSignup(
-            @Valid @RequestBody SignupStartRequest request,
-            @RequestHeader(value = "Origin", required = false) String origin) {
-        Map<String, Object> result = authService.startSignup(request.getEmail(), origin);
+            @Valid @RequestBody SignupStartRequest request) {
+        Map<String, Object> result = authService.startSignup(request.getEmail());
         return ResponseEntity.ok(ApiResponse.success(String.valueOf(result.get("message")), result));
+    }
+
+    @PostMapping("/signup/verify")
+    public ResponseEntity<ApiResponse<Map<String, String>>> verifySignup(@Valid @RequestBody SignupVerifyRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(Map.of("token", authService.verifySignup(request))));
     }
 
     @GetMapping("/signup/profile")
@@ -49,9 +53,8 @@ public class AuthController {
 
     @PostMapping("/google")
     public ResponseEntity<ApiResponse<AuthResponse>> google(
-            @Valid @RequestBody GoogleLoginRequest request,
-            @RequestHeader(value = "Origin", required = false) String origin) {
-        return ResponseEntity.ok(ApiResponse.success("Google sign-in processed", authService.googleLogin(request.getIdToken(), origin)));
+            @Valid @RequestBody GoogleLoginRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Google sign-in processed", authService.googleLogin(request.getIdToken())));
     }
 
     @PostMapping("/login")
@@ -87,10 +90,9 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(
-            @Valid @RequestBody ForgotPasswordRequest request,
-            @RequestHeader(value = "Origin", required = false) String origin) {
-        authService.forgotPassword(request, origin);
-        return ResponseEntity.ok(ApiResponse.success("If the account exists, a reset link has been dispatched", null));
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.success("If the account exists, a reset code has been sent", null));
     }
 
     @PostMapping("/reset-password")

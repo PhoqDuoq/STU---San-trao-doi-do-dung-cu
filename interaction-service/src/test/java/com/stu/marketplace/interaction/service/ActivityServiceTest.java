@@ -4,7 +4,6 @@ import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.interaction.dto.SearchRequest;
 import com.stu.marketplace.interaction.dto.ViewRequest;
-import com.stu.marketplace.interaction.entity.ListingView;
 import com.stu.marketplace.interaction.entity.UserSearch;
 import com.stu.marketplace.interaction.dto.ListingStatsResponse;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
@@ -23,6 +22,8 @@ import java.util.stream.LongStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,37 +41,15 @@ class ActivityServiceTest {
     @InjectMocks
     private ActivityService activityService;
 
-    private static List<ListingView> views(int n) {
-        return LongStream.rangeClosed(1, n).mapToObj(i -> ListingView.builder().id(i).userId(10L).listingId(i).build()).toList();
-    }
-
     private static List<UserSearch> searches(String kind, int n) {
         return LongStream.rangeClosed(1, n).mapToObj(i -> UserSearch.builder().id(i).userId(10L).kind(kind).query("q" + i).label("l").build()).toList();
     }
 
     @Test
-    void recordView_updatesExistingRowInsteadOfDuplicating() {
-        ListingView existing = ListingView.builder().id(5L).userId(10L).listingId(100L).build();
-        when(viewRepository.findByUserIdAndListingId(10L, 100L)).thenReturn(Optional.of(existing));
-        when(viewRepository.findByUserIdOrderByViewedAtDescIdDesc(10L)).thenReturn(List.of(existing));
+    void recordView_delegatesToProcedureKeeping30() {
+        activityService.recordView(10L, new ViewRequest(100L, null));
 
-        activityService.recordView(10L, new ViewRequest(100L, 3L));
-
-        verify(viewRepository).save(existing);
-        assertThat(existing.getViewedAt()).isNotNull();
-        assertThat(existing.getCategoryId()).isEqualTo(3L);
-        verify(viewRepository, never()).deleteAll(any());
-    }
-
-    @Test
-    void recordView_keepsOnly30Newest() {
-        List<ListingView> all = views(31);
-        when(viewRepository.findByUserIdAndListingId(10L, 1L)).thenReturn(Optional.empty());
-        when(viewRepository.findByUserIdOrderByViewedAtDescIdDesc(10L)).thenReturn(all);
-
-        activityService.recordView(10L, new ViewRequest(1L, null));
-
-        verify(viewRepository).deleteAll(List.of(all.get(30)));
+        verify(viewRepository).recordView(eq(10L), eq(100L), isNull(), any(), eq(30));
     }
 
     @Test

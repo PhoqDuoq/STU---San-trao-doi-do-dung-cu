@@ -132,7 +132,7 @@ public class JwtTokenProvider {
         }
     }
 
-    /** Token trong liên kết đăng ký: chưa có user nên không có subject (bộ lọc JWT không thể dùng nó làm access token). */
+    /** Token cấp sau khi nhập đúng mã đăng ký: chưa có user nên không có subject (bộ lọc JWT không thể dùng nó làm access token). */
     public String generateSignupToken(String email) {
         Date now = new Date();
         return Jwts.builder()

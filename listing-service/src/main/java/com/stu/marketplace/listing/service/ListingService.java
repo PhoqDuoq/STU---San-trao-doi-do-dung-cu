@@ -38,6 +38,7 @@ public class ListingService {
     private final CategoryService categoryService;
     private final KeywordGuard keywordGuard;
     private final ListingFeeClient listingFeeClient;
+    private final ListingMediaService mediaService;
 
     private static final String DEFAULT_MODERATION_REASON = "Moderator decision";
     /** Trạng thái được phép chuyển sang REJECTED (từ chối khi chờ duyệt, hoặc gỡ tin đang hiện/đang ẩn). */
@@ -72,7 +73,7 @@ public class ListingService {
             int order = 0;
             for (ListingImageDto imgDto : request.getImages()) {
                 ListingImage img = ListingImage.builder()
-                        .storageKey(imgDto.getStorageKey())
+                        .storageKey(mediaService.storeImage(imgDto.getStorageKey()))
                         .mimeType(StringUtils.hasText(imgDto.getMimeType()) ? imgDto.getMimeType() : "image/jpeg")
                         .sortOrder(imgDto.getSortOrder() != null ? imgDto.getSortOrder().shortValue() : (short) order++)
                         .build();
@@ -137,7 +138,7 @@ public class ListingService {
             int order = 0;
             for (ListingImageDto imgDto : request.getImages()) {
                 ListingImage img = ListingImage.builder()
-                        .storageKey(imgDto.getStorageKey())
+                        .storageKey(mediaService.storeImage(imgDto.getStorageKey()))
                         .mimeType(StringUtils.hasText(imgDto.getMimeType()) ? imgDto.getMimeType() : "image/jpeg")
                         .sortOrder(imgDto.getSortOrder() != null ? imgDto.getSortOrder().shortValue() : (short) order++)
                         .build();

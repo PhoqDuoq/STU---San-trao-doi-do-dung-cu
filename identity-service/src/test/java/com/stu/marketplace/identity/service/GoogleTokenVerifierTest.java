@@ -25,6 +25,10 @@ class GoogleTokenVerifierTest {
                 Map.of("aud", CLIENT, "email_verified", "false", "email", "dh52001234@student.stu.edu.vn"), CLIENT));
         assertThrows(AppException.class, () -> GoogleTokenVerifier.studentEmailFrom(
                 Map.of("aud", CLIENT, "email_verified", "true", "email", "an.tran@gmail.com"), CLIENT));
+        assertThrows(AppException.class, () -> GoogleTokenVerifier.studentEmailFrom(
+                Map.of("aud", CLIENT, "email_verified", "true", "email", "an.tran@student.stu.edu.vn"), CLIENT));
+        assertThrows(AppException.class, () -> GoogleTokenVerifier.studentEmailFrom(
+                Map.of("aud", CLIENT, "email_verified", "true", "email", "dh52001234@stu.edu.vn"), CLIENT));
         assertThrows(AppException.class, () -> GoogleTokenVerifier.studentEmailFrom(null, CLIENT));
     }
 }

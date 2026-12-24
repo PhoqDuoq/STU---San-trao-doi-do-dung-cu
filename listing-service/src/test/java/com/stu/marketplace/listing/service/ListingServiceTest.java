@@ -51,7 +51,7 @@ class ListingServiceTest {
     @BeforeEach
     void setUp() {
         categoryService = new CategoryService(categoryRepository);
-        listingService = new ListingService(listingRepository, categoryRepository, historyRepository, categoryService, keywordGuard, feeClient);
+        listingService = new ListingService(listingRepository, categoryRepository, historyRepository, categoryService, keywordGuard, feeClient, mock(ListingMediaService.class));
 
         sampleCategory = Category.builder()
                 .id(1L)

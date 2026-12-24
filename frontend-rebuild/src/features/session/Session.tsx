@@ -1,4 +1,4 @@
-// Phiên đăng nhập dùng chung (SessionProvider, useSession) và các trang đăng nhập, quên/đặt lại mật khẩu.
+// Phiên đăng nhập dùng chung (SessionProvider, useSession) và các trang đăng nhập, quên mật khẩu.
 import axios from 'axios';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui';
 import { useTranslation } from 'react-i18next';
 import { emailFormatError, fieldMessage, loginIdError } from './registerContract';
 import { GoogleButton } from './GoogleButton';
+import { OtpField, otpError, useCooldown } from './OtpField';
 import {
   ACCOUNT_DEACTIVATED,
   isCurrentSession,
@@ -437,6 +438,7 @@ export function ForgotPasswordPage() {
   useEffect(() => {
     document.title = 'Quên mật khẩu | STU Marketplace';
   }, []);
+  if (sent) return <ResetPasswordForm email={email.trim()} />;
   return (
     <form
       className="auth-stack"
@@ -470,12 +472,6 @@ export function ForgotPasswordPage() {
           {error}
         </p>
       )}
-      {sent && (
-        <p role="status" className="auth-alert ok">
-          Nếu email này khớp tài khoản, liên kết đặt lại mật khẩu đã được gửi (hiệu lực 15 phút). Hãy kiểm tra cả mục
-          thư rác.
-        </p>
-      )}
       <div className="input-group">
         <label htmlFor="forgot-email">Email tài khoản</label>
         <div className="input-control-wrap">
@@ -505,22 +501,24 @@ export function ForgotPasswordPage() {
         )}
       </div>
       <button className="register-submit-btn" type="submit" disabled={busy} aria-busy={busy || undefined}>
-        {busy ? 'Đang gửi…' : 'Gửi liên kết đặt lại'}
+        {busy ? 'Đang gửi…' : 'Gửi mã đặt lại'}
       </button>
     </form>
   );
 }
 
-export function ResetPasswordPage() {
-  const [params] = useSearchParams();
-  const token = params.get('token') || '';
+// Bước 2 của quên mật khẩu: nhập mã trong email và mật khẩu mới trên cùng một biểu mẫu.
+function ResetPasswordForm({ email }: { email: string }) {
+  const [code, setCode] = useState('');
+  const [cooldown, setCooldown] = useCooldown(60);
+  const codeRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
-  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
+  const [errors, setErrors] = useState<{ code?: string; password?: string; confirm?: string }>({});
   const pwRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -533,11 +531,8 @@ export function ResetPasswordPage() {
       onSubmit={async event => {
         event.preventDefault();
         setError('');
-        if (!token) {
-          setError('Liên kết đặt lại không hợp lệ. Hãy yêu cầu liên kết mới.');
-          return;
-        }
         const invalid = {
+          code: otpError(code) || undefined,
           password: fieldMessage('password', password) || undefined,
           confirm: !confirm
             ? 'Nhập lại mật khẩu mới.'
@@ -546,13 +541,13 @@ export function ResetPasswordPage() {
               : undefined,
         };
         setErrors(invalid);
-        if (invalid.password || invalid.confirm) {
-          (invalid.password ? pwRef : confirmRef).current?.focus();
+        if (invalid.code || invalid.password || invalid.confirm) {
+          (invalid.code ? codeRef : invalid.password ? pwRef : confirmRef).current?.focus();
           return;
         }
         setBusy(true);
         try {
-          await publicApi.post('/api/v1/auth/reset-password', { token, newPassword: password });
+          await publicApi.post('/api/v1/auth/reset-password', { email, code, newPassword: password });
           setDone(true);
         } catch (cause) {
           setError(errorText(cause));
@@ -562,6 +557,10 @@ export function ResetPasswordPage() {
       }}
     >
       <h1>Tạo mật khẩu mới</h1>
+      <p className="auth-muted">
+        Nếu <b>{email}</b> khớp một tài khoản, mã 6 số đã được gửi tới đó. Mã có hiệu lực 10 phút. Hãy kiểm tra cả mục thư
+        rác.
+      </p>
       {error && (
         <p role="alert" className="auth-alert">
           {error}
@@ -575,6 +574,15 @@ export function ResetPasswordPage() {
           </Link>
         </p>
       )}
+      <OtpField
+        value={code}
+        inputRef={codeRef}
+        error={errors.code}
+        onChange={next => {
+          setCode(next);
+          setErrors(current => ({ ...current, code: undefined }));
+        }}
+      />
       <div className="input-group">
         <label htmlFor="new-password">Mật khẩu mới</label>
         <div className="input-control-wrap">
@@ -640,6 +648,22 @@ export function ResetPasswordPage() {
       </div>
       <button className="register-submit-btn" type="submit" disabled={busy || done} aria-busy={busy || undefined}>
         {busy ? 'Đang cập nhật…' : 'Lưu mật khẩu mới'}
+      </button>
+      <button
+        type="button"
+        className="button"
+        disabled={busy || done || cooldown > 0}
+        onClick={async () => {
+          setError('');
+          setCooldown(60);
+          try {
+            await publicApi.post('/api/v1/auth/forgot-password', { email });
+          } catch (cause) {
+            setError(errorText(cause));
+          }
+        }}
+      >
+        {cooldown > 0 ? `Gửi lại sau ${cooldown} giây` : 'Gửi lại mã'}
       </button>
     </form>
   );

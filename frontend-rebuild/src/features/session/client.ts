@@ -11,7 +11,7 @@ export interface AuthResult {
   expiresIn: number;
   verificationEmailSent?: boolean;
   verificationMessage?: string;
-  /** Đăng nhập Google khi chưa có tài khoản: không có token, chỉ báo email đã được gửi liên kết đăng ký. */
+  /** Đăng nhập Google khi chưa có tài khoản: không có token, chỉ báo email đã được gửi mã đăng ký. */
   signupEmail?: string;
 }
 // Generation changes on login/logout or credentials replaced by another tab.

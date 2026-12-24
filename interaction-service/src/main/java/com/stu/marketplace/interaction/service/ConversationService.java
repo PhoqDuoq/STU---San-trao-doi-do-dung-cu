@@ -4,6 +4,7 @@ import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.interaction.dto.*;
 import com.stu.marketplace.interaction.entity.Conversation;
+import com.stu.marketplace.interaction.entity.Message;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
 import com.stu.marketplace.interaction.repository.MessageRepository;
 import com.stu.marketplace.interaction.client.IdentityUserClient;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /** Cuộc trò chuyện giữa người mua và người bán về một tin; người bán đánh dấu hoàn tất khi đã giao đồ. */
@@ -67,8 +69,13 @@ public class ConversationService {
         Pageable pageable = PageRequest.of(page, size);
         Page<Conversation> conversationPage = conversationRepository.findByUserParticipation(userId, pageable);
 
+        List<Long> ids = conversationPage.getContent().stream().map(Conversation::getId).toList();
+        Map<Long, Message> last = ids.isEmpty() ? Map.of() : messageRepository.findLastOfEach(ids).stream()
+                .collect(Collectors.toMap(m -> m.getConversation().getId(), m -> m));
+        Map<Long, Long> unread = ids.isEmpty() ? Map.of() : messageRepository.countUnreadOfEach(ids, userId).stream()
+                .collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
         List<ConversationResponse> content = conversationPage.getContent().stream()
-                .map(c -> mapToResponse(c, userId))
+                .map(c -> toResponse(c, last.get(c.getId()), unread.getOrDefault(c.getId(), 0L)))
                 .collect(Collectors.toList());
 
         return PagedResponse.<ConversationResponse>builder()
@@ -126,13 +133,12 @@ public class ConversationService {
     }
 
     private ConversationResponse mapToResponse(Conversation conversation, Long currentUserId) {
-        MessageResponse lastMessageResponse = messageRepository
-                .findTopByConversationIdOrderByCreatedAtDesc(conversation.getId())
-                .map(MessageResponse::of)
-                .orElse(null);
+        return toResponse(conversation,
+                messageRepository.findTopByConversationIdOrderByCreatedAtDesc(conversation.getId()).orElse(null),
+                messageRepository.countUnreadMessagesByConversation(conversation.getId(), currentUserId));
+    }
 
-        long unreadCount = messageRepository.countUnreadMessagesByConversation(conversation.getId(), currentUserId);
-
+    private static ConversationResponse toResponse(Conversation conversation, Message lastMessage, long unreadCount) {
         return ConversationResponse.builder()
                 .id(conversation.getId())
                 .listingId(conversation.getListingId())
@@ -140,7 +146,7 @@ public class ConversationService {
                 .sellerId(conversation.getSellerId())
                 .lastMessageAt(conversation.getLastMessageAt())
                 .createdAt(conversation.getCreatedAt())
-                .lastMessage(lastMessageResponse)
+                .lastMessage(lastMessage == null ? null : MessageResponse.of(lastMessage))
                 .unreadCount(unreadCount)
                 .completedAt(conversation.getCompletedAt())
                 .build();

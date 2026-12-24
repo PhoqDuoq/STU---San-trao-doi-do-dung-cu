@@ -68,6 +68,20 @@ CREATE TABLE IF NOT EXISTS `refresh_tokens` (
     INDEX `idx_token_expires` (`expires_at`, `revoked`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Table 4: email_otps (mã 6 số cho đăng ký và quên mật khẩu, mỗi email một dòng cho mỗi mục đích)
+CREATE TABLE IF NOT EXISTS `email_otps` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `email` VARCHAR(100) NOT NULL,
+    `purpose` VARCHAR(20) NOT NULL COMMENT 'SIGNUP | RESET_PASSWORD',
+    `code_hash` CHAR(64) NOT NULL COMMENT 'HMAC-SHA256, không lưu mã gốc',
+    `attempts` INT NOT NULL COMMENT 'Số lần đã nhập, tối đa 5',
+    `expires_at` DATETIME(6) NOT NULL,
+    `sent_at` DATETIME(6) NOT NULL,
+    `send_count` INT NOT NULL COMMENT 'Số mã đã gửi trong khung 1 giờ, tối đa 5',
+    `window_started_at` DATETIME(6) NOT NULL,
+    UNIQUE KEY `uk_email_otps_email_purpose` (`email`, `purpose`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- =============================================================================
 -- Nâng cấp DB đang chạy: Cài đặt tài khoản (hồ sơ, ảnh đại diện, phiên đăng nhập, ngừng hoạt động).
 -- ddl-auto: update tự thêm cột khi khởi động; khối này dùng khi tạo bảng bằng tay. Chạy một lần.

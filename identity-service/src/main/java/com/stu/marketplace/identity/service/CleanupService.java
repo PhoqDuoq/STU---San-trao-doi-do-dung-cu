@@ -39,7 +39,6 @@ public class CleanupService {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final StudentVerificationRepository studentVerificationRepository;
     private final AccountAuditLogRepository auditLogRepository;
     private final CleanupSettingRepository settingRepository;
@@ -110,7 +109,6 @@ public class CleanupService {
         User user = userRepository.lockForCleanup(id, cutoff()).orElse(null);
         if (user == null) return null;
         refreshTokenRepository.deleteAllOfUser(id);
-        passwordResetTokenRepository.deleteAllOfUser(id);
         studentVerificationRepository.deleteAllOfUser(id);
         userRepository.delete(user);
         userRepository.flush();

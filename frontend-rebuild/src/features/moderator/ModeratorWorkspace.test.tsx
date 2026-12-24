@@ -235,6 +235,15 @@ describe('ModeratorWorkspace', () => {
     await waitFor(() => expect(protectedApi.patch).toHaveBeenCalledWith('/api/v1/listings/2/moderate', expect.objectContaining({ status: 'PUBLISHED' })));
   });
 
+  it.each([['reports', /^Đang xử lý/, 'filter=INVESTIGATING'], ['listings', /từ chối/i, 'filter=REJECTED']])('bấm tab ở màn %s thì đổi sang tab đó', async (screenKey, name, filter) => {
+    renderMod(`/moderator?tab=${screenKey}`);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('id='));
+    const tab = screen.getByRole('tab', { name });
+    fireEvent.click(tab);
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(filter));
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('báo cáo và giao dịch cùng id không lẫn nhau', async () => {
     renderMod('/moderator?tab=reports&filter=INVESTIGATING');
     await waitFor(() => expect(within(queue()).getAllByRole('button')).toHaveLength(2));

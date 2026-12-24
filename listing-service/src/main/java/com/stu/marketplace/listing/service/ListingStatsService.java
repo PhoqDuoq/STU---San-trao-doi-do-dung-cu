@@ -24,7 +24,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Mọi số đếm đều GROUP BY trong database; ở đây chỉ gộp danh mục con vào gốc và điền ngày trống bằng 0. */
+/** Mọi số đếm đều GROUP BY trong database; kể cả gộp danh mục con vào gốc; ở đây chỉ điền ngày trống bằng 0. */
 @Service
 @RequiredArgsConstructor
 public class ListingStatsService {
@@ -48,17 +48,9 @@ public class ListingStatsService {
 
         List<Category> categories = categoryRepository.findAll();
         Map<Long, Category> byId = categories.stream().collect(Collectors.toMap(Category::getId, Function.identity()));
-        Function<Long, Category> rootOf = id -> {
-            Category c = byId.get(id);
-            while (c != null && c.getParent() != null && byId.containsKey(c.getParent().getId())) c = byId.get(c.getParent().getId());
-            return c;
-        };
 
         Map<Long, Long> published = new HashMap<>();
-        for (Object[] r : listingRepository.countByCategoryWithStatus(ListingStatus.PUBLISHED)) {
-            Category root = rootOf.apply((Long) r[0]);
-            if (root != null) published.merge(root.getId(), (Long) r[1], Long::sum);
-        }
+        for (Object[] r : listingRepository.countByRootCategoryWithStatus(ListingStatus.PUBLISHED)) published.put((Long) r[0], (Long) r[1]);
         List<CategoryCount> byCategory = categories.stream().filter(c -> c.getParent() == null)
                 .map(c -> new CategoryCount(c.getId(), c.getName(), Boolean.TRUE.equals(c.getIsActive()), published.getOrDefault(c.getId(), 0L)))
                 .sorted(Comparator.comparingLong(CategoryCount::count).reversed().thenComparing(CategoryCount::name))
@@ -80,10 +72,8 @@ public class ListingStatsService {
                 .sorted(Comparator.comparingLong(ModeratorReview::reviewed).reversed()).toList();
 
         Map<Long, long[]> approvals = new LinkedHashMap<>();
-        for (Object[] r : historyRepository.countReviewsByCategory(since)) {
-            Category root = rootOf.apply((Long) r[0]);
-            if (root == null) continue;
-            approvals.computeIfAbsent(root.getId(), k -> new long[2])["PUBLISHED".equals(r[1]) ? 0 : 1] += (Long) r[2];
+        for (Object[] r : historyRepository.countReviewsByRootCategory(since)) {
+            approvals.computeIfAbsent((Long) r[0], k -> new long[2])["PUBLISHED".equals(r[1]) ? 0 : 1] = (Long) r[2];
         }
         List<CategoryApproval> approvalByCategory = approvals.entrySet().stream()
                 .map(e -> new CategoryApproval(e.getKey(), byId.get(e.getKey()).getName(), e.getValue()[0], e.getValue()[1]))

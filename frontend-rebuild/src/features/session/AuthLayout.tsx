@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import './register.css';
 import './auth.css';
 
-export const AUTH_PATHS = ['/login', '/register', '/register/complete', '/forgot-password', '/reset-password', '/verify-email'];
+export const AUTH_PATHS = ['/login', '/register', '/register/complete', '/forgot-password', '/verify-email'];
 const REGISTER_SIDE = ['/register', '/register/complete', '/verify-email'];
 
 // Bố cục chung cho các trang tài khoản (theo demo/Login): ảnh khuôn viên phủ nền, form là thẻ kính ở giữa.

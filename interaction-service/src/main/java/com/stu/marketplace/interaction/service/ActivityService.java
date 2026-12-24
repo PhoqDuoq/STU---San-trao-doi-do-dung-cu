@@ -54,13 +54,7 @@ public class ActivityService {
 
     @Transactional
     public void recordView(Long userId, ViewRequest request) {
-        ListingView view = viewRepository.findByUserIdAndListingId(userId, request.getListingId())
-                .orElseGet(() -> ListingView.builder().userId(userId).listingId(request.getListingId()).build());
-        view.setCategoryId(request.getCategoryId());
-        view.setViewedAt(LocalDateTime.now());
-        viewRepository.save(view);
-        List<ListingView> all = viewRepository.findByUserIdOrderByViewedAtDescIdDesc(userId);
-        if (all.size() > MAX_VIEWS) viewRepository.deleteAll(all.subList(MAX_VIEWS, all.size()));
+        viewRepository.recordView(userId, request.getListingId(), request.getCategoryId(), LocalDateTime.now(), MAX_VIEWS);
     }
 
     @Transactional(readOnly = true)

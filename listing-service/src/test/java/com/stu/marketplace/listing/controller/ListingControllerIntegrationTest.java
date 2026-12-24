@@ -31,7 +31,7 @@ class ListingControllerIntegrationTest {
             }
         };
 
-        ListingService listingService = new ListingService(null, null, null, null, null, null) {
+        ListingService listingService = new ListingService(null, null, null, null, null, null, null) {
             @Override
             public PagedResponse<ListingResponse> searchListings(ListingFilterRequest filter, boolean isStaff) {
                 return PagedResponse.<ListingResponse>builder()

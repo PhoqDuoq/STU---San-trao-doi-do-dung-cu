@@ -1,5 +1,6 @@
 package com.stu.marketplace.identity.service;
 
+import com.stu.marketplace.identity.entity.EmailOtp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -35,34 +36,32 @@ public class EmailService {
 
     public EmailDispatchResult sendVerificationEmail(String toEmail, String fullName, String token, String requestOrigin) {
         String actionUrl = resolveBaseUrl(requestOrigin) + "/verify-email?token=" + token;
+        String safeUrl = escapeHtml(actionUrl);
         String html = buildEmailTemplate(
                 "Xác minh email", fullName,
                 "Vui lòng nhấn nút bên dưới để xác minh email tài khoản STU.",
-                "Xác minh email", actionUrl, "Liên kết xác minh có hiệu lực trong 24 giờ.");
+                "<a href=\"" + safeUrl +
+                        "\" style=\"display:inline-block;background:#e65100;color:#fff;text-decoration:none;font-weight:bold;padding:14px 32px;border-radius:8px\">Xác minh email</a>",
+                "Liên kết xác minh có hiệu lực trong 24 giờ. Nếu nút không hoạt động, sao chép liên kết này vào trình duyệt:<br/><a href=\"" +
+                        safeUrl + "\" style=\"word-break:break-all\">" + safeUrl + "</a>");
         return dispatchEmail(toEmail, "[STU Marketplace] Xác minh email", html);
     }
 
-    public EmailDispatchResult sendSignupEmail(String toEmail, String token, String requestOrigin) {
-        String actionUrl = resolveBaseUrl(requestOrigin) + "/register/complete?token=" + token;
-        String html = buildEmailTemplate(
-                "Xác nhận đăng ký", toEmail,
-                "Nhấn nút bên dưới để xác nhận email sinh viên và hoàn tất tài khoản STU Marketplace.",
-                "Xác nhận và hoàn tất đăng ký", actionUrl, "Liên kết có hiệu lực trong 15 phút.");
-        EmailDispatchResult result = dispatchEmail(toEmail, "[STU Marketplace] Xác nhận đăng ký", html);
+    /** Email chứa mã 6 số, không có liên kết nào để bấm. */
+    public EmailDispatchResult sendOtpEmail(String toEmail, EmailOtp.Purpose purpose, String code, int validMinutes) {
+        boolean signup = purpose == EmailOtp.Purpose.SIGNUP;
+        String title = signup ? "Mã xác nhận đăng ký" : "Mã đặt lại mật khẩu";
+        String html = buildEmailTemplate(title, toEmail,
+                signup ? "Nhập mã bên dưới vào trang đăng ký để xác nhận email sinh viên."
+                        : "Nhập mã bên dưới vào trang quên mật khẩu để tạo mật khẩu mới.",
+                "<span style=\"display:inline-block;font-size:32px;font-weight:bold;letter-spacing:8px;color:#0f172a\">" + code + "</span>",
+                "Mã có hiệu lực trong " + validMinutes + " phút. Không đưa mã này cho bất kỳ ai. Nếu bạn không yêu cầu, hãy bỏ qua email này.");
+        EmailDispatchResult result = dispatchEmail(toEmail, "[STU Marketplace] " + title, html);
         if (!result.sent() && (mailUsername == null || mailUsername.isBlank())) {
-            // Máy dev chưa cấu hình SMTP: in liên kết ra log để vẫn thử được đăng ký. Có SMTP thì không bao giờ log token.
-            log.warn("SMTP chưa cấu hình - liên kết đăng ký cho {}: {}", toEmail, actionUrl);
+            // Máy dev chưa cấu hình SMTP: in mã ra log để vẫn thử được. Có SMTP thì không bao giờ log mã.
+            log.warn("SMTP chưa cấu hình - {} cho {}: {}", title, toEmail, code);
         }
         return result;
-    }
-
-    public EmailDispatchResult sendPasswordResetEmail(String toEmail, String fullName, String token, String requestOrigin) {
-        String actionUrl = resolveBaseUrl(requestOrigin) + "/reset-password?token=" + token;
-        String html = buildEmailTemplate(
-                "Đặt lại mật khẩu", fullName,
-                "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản STU Marketplace của bạn.",
-                "Đặt lại mật khẩu", actionUrl, "Liên kết đặt lại mật khẩu có hiệu lực trong 1 giờ.");
-        return dispatchEmail(toEmail, "[STU Marketplace] Đặt lại mật khẩu", html);
     }
 
     private EmailDispatchResult dispatchEmail(String toEmail, String subject, String htmlBody) {
@@ -97,9 +96,8 @@ public class EmailService {
                 ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
     }
 
-    private String buildEmailTemplate(String title, String fullName, String intro, String buttonText,
-                                      String actionUrl, String expiryNote) {
-        String safeUrl = escapeHtml(actionUrl);
+    /** actionHtml và noteHtml chèn nguyên văn nên nơi gọi phải tự escape dữ liệu động. */
+    private String buildEmailTemplate(String title, String fullName, String intro, String actionHtml, String noteHtml) {
         return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head>" +
                 "<body style=\"font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#1e293b\">" +
                 "<div style=\"max-width:580px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;border:1px solid #e2e8f0\">" +
@@ -107,12 +105,8 @@ public class EmailService {
                 "<h2 style=\"font-size:20px;color:#0f172a\">Chào " + escapeHtml(fullName) + "</h2>" +
                 "<h3>" + escapeHtml(title) + "</h3>" +
                 "<p style=\"font-size:15px;line-height:1.6;color:#334155\">" + intro + "</p>" +
-                "<div style=\"text-align:center;margin:32px 0\"><a href=\"" + safeUrl +
-                "\" style=\"display:inline-block;background:#e65100;color:#fff;text-decoration:none;font-weight:bold;padding:14px 32px;border-radius:8px\">" +
-                escapeHtml(buttonText) + "</a></div>" +
-                "<p style=\"font-size:13px;color:#64748b;line-height:1.5\">" + escapeHtml(expiryNote) +
-                " Nếu nút không hoạt động, sao chép liên kết này vào trình duyệt:<br/><a href=\"" + safeUrl +
-                "\" style=\"word-break:break-all\">" + safeUrl + "</a></p>" +
+                "<div style=\"text-align:center;margin:32px 0\">" + actionHtml + "</div>" +
+                "<p style=\"font-size:13px;color:#64748b;line-height:1.5\">" + noteHtml + "</p>" +
                 "<hr style=\"border:0;border-top:1px solid #f1f5f9;margin:24px 0\"/>" +
                 "<p style=\"font-size:12px;color:#94a3b8;text-align:center\">STU Marketplace · Trường Đại học Công nghệ Sài Gòn</p>" +
                 "</div></body></html>";

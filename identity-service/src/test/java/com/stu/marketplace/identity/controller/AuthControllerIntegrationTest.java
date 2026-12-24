@@ -44,11 +44,22 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Codes that are not exactly 6 digits return 400 Bad Request")
+    void testBadCode_Returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/signup/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"dh52001234@student.stu.edu.vn\",\"code\":\"12345\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"dh52001234@student.stu.edu.vn\",\"newPassword\":\"secret-123\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("POST /api/v1/auth/signup/complete with blank password and bad phone should return 400 Bad Request")
     void testSignupComplete_Invalid_Returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup/complete")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new SignupCompleteRequest("token", "123", "", java.time.LocalDate.now().plusDays(1), "123", " "))))
+                        .content(objectMapper.writeValueAsString(new SignupCompleteRequest("token", "123", "", java.time.LocalDate.now().plusDays(1), "123", " ", null))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.data.password").exists())
                 .andExpect(jsonPath("$.data.phone").exists())

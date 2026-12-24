@@ -266,6 +266,9 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
     };
   }, [open]);
   const roots = categories.filter(c => c.isActive && (!c.parentId || !categories.some(p => p.id === c.parentId)));
+  // Danh mục đang rê chuột/focus: cột phải hiện danh mục con của nó (điện thoại xếp dọc, xem styles.css).
+  const [hovered, setHovered] = useState<number>();
+  const active = hovered ?? roots[0]?.id;
   return (
     <div
       className="category-menu"
@@ -286,29 +289,33 @@ export function CategoryMenu({ categories }: { categories: Category[] }) {
       </button>
       {open && (
         <nav className="category-popover" id={id} aria-label={t('marketplace.allCategories')}>
+          <p className="category-title">{t('common.category')}</p>
           <Link to="/listings" onClick={() => setOpen(false)}>
             {t('nav.footerAllItems')}
-            <ChevronRight size={16} aria-hidden="true" />
           </Link>
           {roots.map(c => {
             const Icon = categoryIcon(c.name);
             const children = categories.filter(child => child.parentId === c.id && child.isActive);
             return (
-              <div className="category-family" key={c.id}>
+              <div
+                className={`category-family${c.id === active ? ' active' : ''}`}
+                key={c.id}
+                onMouseEnter={() => setHovered(c.id)}
+                onFocus={() => setHovered(c.id)}
+              >
                 <Link to={`/listings?categoryId=${c.id}`} onClick={() => setOpen(false)}>
                   <Icon size={20} aria-hidden="true" />
                   {translateCategoryName(c.name, t)}
-                  <ChevronRight size={16} aria-hidden="true" />
+                  {children.length > 0 && <ChevronRight size={16} aria-hidden="true" />}
                 </Link>
-                {children.length > 0 && (
-                  <div className="category-children">
-                    {children.map(child => (
-                      <Link key={child.id} to={`/listings?categoryId=${child.id}`} onClick={() => setOpen(false)}>
-                        {translateCategoryName(child.name, t)}
-                      </Link>
-                    ))}
-                  </div>
-                )}
+                <div className="category-children">
+                  {children.map(child => (
+                    <Link key={child.id} to={`/listings?categoryId=${child.id}`} onClick={() => setOpen(false)}>
+                      {translateCategoryName(child.name, t)}
+                    </Link>
+                  ))}
+                  {children.length === 0 && <p>{t('marketplace.noSubcategories')}</p>}
+                </div>
               </div>
             );
           })}

@@ -246,10 +246,7 @@ export function ListingsReview({ ctx }: { ctx: ModCtx }) {
       <SplitView
         tabs={tabs}
         tab={tab}
-        onTab={k => {
-          setTab(k);
-          setId('');
-        }}
+        onTab={setTab}
         items={items}
         selected={id}
         onSelect={setId}
