@@ -143,6 +143,14 @@ Sao chép `.env.example` thành `.env` tại thư mục gốc và cập nhật t
 Copy-Item .env.example .env
 ```
 
+Đăng ký dùng liên kết xác nhận gửi tới email trường; họ tên/MSSV được tra trong bảng `student_directory` (seeder tạo sẵn `DH52200001`–`DH52200003` để thử, danh sách thật do phòng CTSV nhập). Chưa cấu hình SMTP thì liên kết đăng ký được in ra log của identity-service. Đăng nhập Google cần `GOOGLE_CLIENT_ID` (backend) và `VITE_GOOGLE_CLIENT_ID` (frontend).
+
+Redis là tuỳ chọn, chỉ cần khi chạy nhiều bản `interaction-service` (để chat báo tin giữa các bản). Chạy Redis bằng Docker rồi đặt `REDIS_HOST=localhost` trong `.env`; để trống thì không dùng:
+
+```powershell
+docker run -d --name stu-redis --restart unless-stopped -p 127.0.0.1:6379:6379 redis:7-alpine
+```
+
 ### Bước 2: Khởi tạo cơ sở dữ liệu MySQL
 Đảm bảo MySQL đang chạy ở cổng `3306`, sau đó nạp 6 file SQL trong thư mục `docs/database/`:
 
@@ -206,6 +214,29 @@ Truy cập ứng dụng tại `http://127.0.0.1:5176`.
 
 ---
 
+## Đọc code từ đâu
+
+**Backend.** Mỗi service có cùng cách chia thư mục, một request đi lần lượt qua:
+
+```text
+api-gateway → security/ (đọc JWT) → controller/ (nhận request, kiểm tra quyền) → service/ (nghiệp vụ) → repository/ (database)
+```
+
+`dto/` là dữ liệu vào/ra của API, `entity/` là bảng trong database, `client/` là nơi gọi sang service khác. Nên bắt đầu từ các lớp trong `service/`: đầu mỗi lớp có ghi vai trò và vòng đời trạng thái.
+
+| Muốn hiểu | Mở tệp |
+|---|---|
+| Đăng ký, đăng nhập | `identity-service` → `AuthService` |
+| Vòng đời tin đăng | `listing-service` → `ListingService` |
+| Giao dịch tại trường | `transaction-service` → `TransactionService` |
+| Trò chuyện, đánh giá | `interaction-service` → `ConversationService`, `MessageService`, `ReviewService` |
+| Báo cáo, xử phạt | `moderation-service` → `ReportService` |
+| Phí đăng tin, VNPAY | `billing-service` → `InvoiceService`, `VnPayService` |
+
+**Frontend.** Bắt đầu từ `src/app/App.tsx` (bảng định tuyến ở cuối tệp), rồi mở thư mục tương ứng trong `src/features/`. Phần dùng chung nằm ở `src/shared/`.
+
+---
+
 ## Cấu trúc mã nguồn
 
 ```text
@@ -239,14 +270,16 @@ San trao doi do dung cu/
     └── src/
         ├── app/
         ├── e2e/
+        ├── i18n/
+        ├── locales/
         ├── shared/
         └── features/
             ├── admin/
             ├── moderator/
-            ├── shifts/
             ├── chat/
             ├── listings/
             ├── marketplace/
             ├── favorites/
+            ├── reviews/
             └── session/
 ```

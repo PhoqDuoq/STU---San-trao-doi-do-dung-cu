@@ -1,9 +1,10 @@
+// Trang VNPAY chuyển về sau khi trả phí đăng tin: kiểm tra kết quả rồi gửi tin đi duyệt.
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { protectedApi } from '@/features/session/client';
 import { errorText } from '@/shared/api';
-import { ownerApi } from './ownerApi';
+import { ownerApi, statusLabels } from './ownerApi';
 import { useTranslation } from 'react-i18next';
 
 export function VnPayReturnPage() {
@@ -12,6 +13,7 @@ export function VnPayReturnPage() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState(t('listing.vnpayVerifying'));
   const [listingId, setListingId] = useState<number | null>(null);
+  const [paid, setPaid] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -46,11 +48,21 @@ export function VnPayReturnPage() {
         }
 
         setListingId(data.listingId);
-        await ownerApi.review(data.listingId);
+        setPaid(true);
+        // Tải lại trang thì tin đã gửi duyệt rồi: chỉ gửi khi còn là bản nháp.
+        const { signal } = new AbortController();
+        let listing = await ownerApi.detail(data.listingId, signal);
+        if (listing.status === 'DRAFT') {
+          try { listing = await ownerApi.review(data.listingId); }
+          catch (cause) {
+            listing = await ownerApi.detail(data.listingId, signal);
+            if (listing.status === 'DRAFT') throw cause;
+          }
+        }
 
         if (active) {
           setStatus('success');
-          setMessage('Thanh toán phí đăng tin qua VNPay thành công! Tin đăng đã được chuyển sang trạng thái Chờ duyệt.');
+          setMessage(`Đã nhận phí đăng tin qua VNPay. Trạng thái tin hiện tại: ${statusLabels[listing.status] || listing.status}.`);
         }
       } catch (err) {
         if (active) {
@@ -95,7 +107,7 @@ export function VnPayReturnPage() {
         {status === 'error' && (
           <>
             <AlertCircle size={48} style={{ color: '#dc2626', margin: '0 auto 16px' }} />
-            <h1>{t('listing.vnpayErrorTitle')}</h1>
+            <h1>{t(paid ? 'listing.vnpaySuccessTitle' : 'listing.vnpayErrorTitle')}</h1>
             <p style={{ color: '#334155', marginBottom: 24 }}>{message}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link className="button primary" to="/my-listings">

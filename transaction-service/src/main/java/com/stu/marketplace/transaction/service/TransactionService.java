@@ -25,6 +25,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Vòng đời giao dịch gặp mặt tại trường.
+ * REQUESTED (đề nghị) → ACCEPTED (người bán nhận) → CONFIRMED (đã hẹn chỗ và giờ) → COMPLETED (đúng mã xác nhận, hoặc cả hai bên cùng xác nhận).
+ * Có thể rẽ sang CANCELLED (huỷ) hoặc DISPUTED (tranh chấp, nhân viên xử lý). Mỗi bước ghi một dòng timeline.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -324,10 +329,32 @@ public class TransactionService {
                 .build();
     }
 
+    /** Nhân sự xác nhận hai bên đã thống nhất: chỉ DISPUTED → COMPLETED. */
+    @Transactional
+    public TransactionResponse settleDispute(Long staffId, Long transactionId, TransactionCancelRequest request) {
+        Transaction tx = getExistingTransaction(transactionId);
+        if (tx.getStatus() != TransactionStatus.DISPUTED) {
+            throw new AppException(ErrorCode.INVALID_TRANSACTION_STATUS,
+                    "Chỉ giao dịch đang tranh chấp mới đóng được bằng thoả thuận (hiện tại: " + tx.getStatus() + ")");
+        }
+        tx.setStatus(TransactionStatus.COMPLETED);
+        Transaction saved = transactionRepository.save(tx);
+        timelineRepository.save(TransactionTimeline.builder()
+                .transaction(saved)
+                .status(TransactionStatus.COMPLETED)
+                .actorId(staffId)
+                .note("Settled: " + request.getReason().trim())
+                .build());
+        log.info("Dispute on transaction {} settled by staff {}", transactionId, staffId);
+        return mapToResponse(saved, staffId);
+    }
+
     @Transactional(readOnly = true)
-    public PagedResponse<TransactionResponse> getDisputedTransactions(int page, int size) {
+    public PagedResponse<TransactionResponse> getDisputedTransactions(int page, int size, boolean resolved) {
         Pageable pageable = PageRequest.of(page, size);
-        Page<Transaction> txPage = transactionRepository.findByStatusOrderByCreatedAtDesc(TransactionStatus.DISPUTED, pageable);
+        Page<Transaction> txPage = resolved
+                ? transactionRepository.findResolvedDisputes(List.of(TransactionStatus.COMPLETED, TransactionStatus.CANCELLED), pageable)
+                : transactionRepository.findByStatusOrderByCreatedAtDesc(TransactionStatus.DISPUTED, pageable);
         List<TransactionResponse> content = txPage.getContent().stream()
                 .map(t -> mapToResponse(t, null))
                 .collect(Collectors.toList());

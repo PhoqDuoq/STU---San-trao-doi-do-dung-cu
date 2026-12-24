@@ -1,28 +1,6 @@
-import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import '@/i18n/config';
 
-export { LanguageSwitcher, VietnamFlag, UkFlag } from './LanguageSwitcher';
-
-export type Language = 'vi' | 'en';
-
-export function I18nProvider({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
-
-export function useI18n() {
-  const { i18n } = useTranslation();
-  const lang: Language = (i18n.language || 'vi').startsWith('en') ? 'en' : 'vi';
-  const setLang = (next: Language) => {
-    void i18n.changeLanguage(next);
-  };
-  const toggleLang = () => {
-    void i18n.changeLanguage(lang === 'vi' ? 'en' : 'vi');
-  };
-  const t = (vi: string, en: string) => (lang === 'en' ? en : vi);
-  return { lang, setLang, toggleLang, t };
-}
-
+/** Tên danh mục trong database (chữ thường) → khoá dịch trong locales/vi.json. */
 const CATEGORY_KEY_MAP: Record<string, string> = {
   'đồ dùng học tập': 'categories.studySupplies',
   'đồ dùng sinh hoạt': 'categories.dailyEssentials',
@@ -41,33 +19,9 @@ const CATEGORY_KEY_MAP: Record<string, string> = {
   'khác': 'categories.other',
 };
 
-export function translateCategoryName(
-  name: string | undefined | null,
-  langOrT: string | ((key: string) => string)
-): string {
-  if (!name) {
-    if (typeof langOrT === 'function') return langOrT('common.uncategorized');
-    return langOrT === 'en' ? 'Uncategorized' : 'Chưa phân loại';
-  }
+/** Dịch tên danh mục; danh mục admin tự thêm (không có trong bảng trên) giữ nguyên tên. */
+export function translateCategoryName(name: string | undefined | null, t: (key: string) => string): string {
+  if (!name) return t('common.uncategorized');
   const key = CATEGORY_KEY_MAP[name.trim().toLocaleLowerCase('vi')];
-  if (typeof langOrT === 'function') {
-    return key ? langOrT(key) : name;
-  }
-  if (langOrT !== 'en') return name;
-  const enFallback: Record<string, string> = {
-    'categories.studySupplies': 'Study supplies',
-    'categories.dailyEssentials': 'Daily essentials',
-    'categories.textbooks': 'Textbooks & notes',
-    'categories.electronics': 'Electronics & tech',
-    'categories.homeEssentials': 'Home essentials',
-    'categories.dormEssentials': 'Dorm essentials',
-    'categories.furniture': 'Furniture',
-    'categories.labEquipment': 'Lab equipment',
-    'categories.engineeringTools': 'Engineering tools',
-    'categories.books': 'Books & textbooks',
-    'categories.accessories': 'Accessories',
-    'categories.sports': 'Sports',
-    'categories.other': 'Other',
-  };
-  return key ? enFallback[key] || name : name;
+  return key ? t(key) : name;
 }

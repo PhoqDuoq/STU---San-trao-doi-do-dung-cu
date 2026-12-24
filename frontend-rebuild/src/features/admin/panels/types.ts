@@ -85,10 +85,60 @@ export interface AccountAuditLogRow {
   createdAt?: string;
 }
 
+/** listing-service ListingResponse (phần trang quản trị dùng) */
+export interface AdminListingRow {
+  id: number;
+  sellerId: number;
+  title: string;
+  price: number;
+  status: string;
+  statusReason?: string | null;
+  category?: { id: number; name: string } | null;
+  images?: Array<{ storageKey: string }>;
+  createdAt?: string;
+  publishedAt?: string | null;
+}
+
+/** GET /api/v1/listings/admin/stats */
+export interface ListingStats {
+  days: number;
+  byStatus: Record<string, number>;
+  byCategory: Array<{ categoryId: number; name: string; active: boolean; count: number }>;
+  bySeller: Array<{ sellerId: number; count: number }>;
+  daily: Array<{ date: string; approved: number; rejected: number }>;
+  byModerator: Array<{ moderatorId: number; reviewed: number; lastReviewedAt: string }>;
+  approvalByCategory: Array<{ categoryId: number; name: string; approved: number; rejected: number }>;
+}
+
+/** GET /api/v1/moderation/reports/stats */
+export interface ReportStats {
+  days: number;
+  byStatus: Record<string, number>;
+  daily: Array<{ date: string; resolved: number }>;
+  byModerator: Array<{ moderatorId: number; resolved: number; lastResolvedAt: string }>;
+}
+
+/** GET /api/v1/listings/admin/moderation-logs */
+export interface ListingLogRow {
+  id: number;
+  listingId: number;
+  listingTitle: string;
+  fromStatus?: string;
+  toStatus: string;
+  actorId: number;
+  reason?: string;
+  createdAt: string;
+}
+
 export type AdminSectionKey =
   | 'overview'
   | 'users'
+  | 'staff'
+  | 'listings'
   | 'categories'
+  | 'packages'
   | 'audit-logs'
   | 'billing'
-  | 'languages';
+  | 'cleanup'
+  | 'languages'
+  | 'appearance';

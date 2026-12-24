@@ -18,4 +18,5 @@ public class ConversationResponse {
     private LocalDateTime createdAt;
     private MessageResponse lastMessage;
     private long unreadCount;
+    private LocalDateTime completedAt;
 }

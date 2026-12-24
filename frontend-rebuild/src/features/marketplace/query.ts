@@ -1,3 +1,4 @@
+// Chuyển bộ lọc tìm kiếm qua lại giữa URL, giao diện và tham số API.
 import type { Condition } from '@/shared/api';
 export const sorts = { newest: ['createdAt', 'DESC'], oldest: ['createdAt', 'ASC'], 'price-asc': ['price', 'ASC'], 'price-desc': ['price', 'DESC'] } as const;
 export type Sort = keyof typeof sorts;

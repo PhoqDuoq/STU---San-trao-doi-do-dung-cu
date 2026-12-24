@@ -1,511 +1,168 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Ban,
-  Calendar,
-  GraduationCap,
-  History,
-  Newspaper,
-  RefreshCw,
-  Scale,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react';
-import { useSession } from '@/features/session/Session';
+// Trang /moderator: chọn màn trên thanh bên rồi hiện panel tương ứng trong thư mục panels/.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LanguageSwitcher } from '@/shared/LanguageSwitcher';
-import { moderatorApi } from './moderatorApi';
-import type { ModeratorMetrics } from './types';
-import { ImagePreviewModal } from './components/ImagePreviewModal';
-import { ListingModerationTab } from './components/ListingModerationTab';
-import { StudentVerificationTab } from './components/StudentVerificationTab';
-import { DisputeResolutionTab } from './components/DisputeResolutionTab';
-import { ReportManagementTab } from './components/ReportManagementTab';
-import { ForbiddenKeywordsTab } from './components/ForbiddenKeywordsTab';
-import { AuditLogsTab } from './components/AuditLogsTab';
+import { Ban, FileText, Flag, History, LayoutDashboard, RefreshCw, Settings, SlidersHorizontal, Store, UserRound } from 'lucide-react';
+import { useSession } from '@/features/session/Session';
+import { errorText } from '@/shared/api';
+import { AdmGate, AdmShell } from '@/features/admin/AdmShell';
+import { Btn, ToastProvider } from '@/features/admin/adminUi';
+import { SuggestSearch } from '@/features/admin/QuickSearch';
+import { fold, parseRange } from '@/features/admin/panels/status';
+import { useAdminData, type ResourceKey } from '@/features/admin/useAdminData';
+import '@/features/admin/admin.css';
+import { getKeywords } from './moderatorApi';
+import { useModeratorPrefs } from './moderatorPrefs';
+import { useQueues } from './useQueues';
+import type { Keyword } from './types';
+import type { ModCtx } from './panels/ctx';
+import { Overview } from './panels/Overview';
+import { ListingsReview } from './panels/ListingsReview';
+import { ReportsPanel, caseTitle, toCases } from './panels/ReportsPanel';
+import { KeywordsPanel } from './panels/KeywordsPanel';
+import { LogsPanel } from './panels/LogsPanel';
+import { TuneDrawer } from './panels/TuneDrawer';
 import './moderator.css';
 
-export type ModeratorTabKey = 'listings' | 'students' | 'disputes' | 'reports' | 'keywords' | 'audit';
+export const MOD_SCREENS = ['overview', 'listings', 'reports', 'keywords', 'logs'] as const;
+export type ModScreen = typeof MOD_SCREENS[number];
+const STAFF_DATA: ResourceKey[] = ['users', 'moderationLogs', 'listingLogs', 'listingStats', 'reportStats'];
+
+const isStaff = (roles: unknown) => Array.isArray(roles) && roles.some((r) => ['ADMIN', 'ROLE_ADMIN', 'MODERATOR', 'ROLE_MODERATOR'].includes(r));
+const isAdmin = (roles: unknown) => Array.isArray(roles) && roles.some((r) => r === 'ADMIN' || r === 'ROLE_ADMIN');
 
 export function ModeratorWorkspace() {
   const { t } = useTranslation();
   const session = useSession();
-  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const allowed = session.status === 'authenticated' && isStaff(session.user?.roles);
+  const userId = allowed ? session.user?.id : undefined;
+  const { prefs, update, reset, syncFailed } = useModeratorPrefs(userId);
+  const tab = params.get('tab') as ModScreen | null;
+  const active: ModScreen = tab && MOD_SCREENS.includes(tab) ? tab : 'overview';
 
-  // Determine initial tab from query param ?tab= or default to 'listings'
-  const [activeTab, setActiveTab] = useState<ModeratorTabKey>('listings');
-
-  // Metrics
-  const [metrics, setMetrics] = useState<ModeratorMetrics>({
-    pendingListings: 0,
-    pendingVerifications: 0,
-    activeDisputes: 0,
-    pendingReports: 0,
-    totalKeywords: 0,
-    actionsToday: 0,
-  });
-  const [metricsLoading, setMetricsLoading] = useState(false);
-
-  // Shared Image Preview Modal
-  const [imageModal, setImageModal] = useState<{
-    isOpen: boolean;
-    imageUrl: string;
-    title: string;
-  }>({
-    isOpen: false,
-    imageUrl: '',
-    title: '',
-  });
-
-  const fetchMetrics = useCallback(async () => {
-    setMetricsLoading(true);
-    try {
-      const data = await moderatorApi.getMetrics();
-      setMetrics(data);
-    } catch (err) {
-      console.warn('[ModeratorWorkspace] Failed to fetch metrics:', err);
-    } finally {
-      setMetricsLoading(false);
-    }
+  const admin = useAdminData(active === 'overview' ? parseRange(params.get('days')) : 14);
+  const queues = useQueues();
+  const [keywords, setKeywords] = useState<Keyword[] | null>(null);
+  const [keywordsError, setKeywordsError] = useState<string>();
+  const loadKeywords = useCallback(() => {
+    setKeywordsError(undefined);
+    getKeywords().then(setKeywords, (err) => setKeywordsError(errorText(err)));
   }, []);
+  const reloadAll = useCallback(() => {
+    void admin.reload(STAFF_DATA);
+    void queues.reload();
+    loadKeywords();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadKeywords]);
+  useEffect(() => { if (allowed) reloadAll(); }, [allowed, reloadAll]);
 
-  useEffect(() => {
-    if (session.status === 'authenticated') {
-      fetchMetrics();
-    }
-  }, [session.status, fetchMetrics]);
+  const [tuneOpen, setTuneOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const { pending, reports, openDeals, closedDeals } = queues.data;
+  const hits = useMemo(() => {
+    const f = fold(query.trim());
+    if (!f) return [];
+    const listingHits = (pending?.items || []).filter((l) => fold(`${l.title} ${l.id}`).includes(f))
+      .map((l) => ({ key: `l${l.id}`, text: l.title, kind: t('moderator.nav.listings'), to: { tab: 'listings', id: String(l.id) } }));
+    const caseHits = toCases(reports?.items || [], openDeals?.items || [], closedDeals?.items || []).map((c) => {
+      const title = caseTitle(c, queues.listings, admin.data.users, t);
+      return { key: c.key, text: title, kind: t('moderator.nav.reports'), to: { tab: 'reports', filter: c.status, id: c.key }, find: `${title} ${c.kind === 'deal' ? c.deal.transactionCode : ''}` };
+    }).filter((h) => fold(h.find).includes(f));
+    return [...listingHits, ...caseHits].slice(0, 6);
+  }, [query, pending, reports, openDeals, closedDeals, queues.listings, admin.data.users, t]);
 
-  // Sync tab from URL search param if present on mount
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const tabParam = params.get('tab') as ModeratorTabKey | null;
-    if (tabParam && ['listings', 'students', 'disputes', 'reports', 'keywords', 'audit'].includes(tabParam)) {
-      setActiveTab(tabParam);
-    }
-  }, [location.search]);
+  if (!allowed) {
+    return (
+      <div data-testid="moderator-access-denied">
+        <AdmGate loading={session.status === 'loading'} guest={session.status !== 'authenticated'} redirect="/moderator" title={t('moderator.deniedTitle')} message={t('moderator.deniedMessage')} />
+      </div>
+    );
+  }
 
-  // Handle image preview trigger
-  const handlePreviewImage = (imageUrl: string, title?: string) => {
-    setImageModal({
-      isOpen: true,
-      imageUrl,
-      title: title || 'Xem ảnh chi tiết',
-    });
+  const ctx: ModCtx = {
+    queues, admin, keywords, keywordsError, reloadKeywords: loadKeywords, userId: session.user?.id,
+    setKeywords: (fn) => setKeywords((list) => fn(list || [])),
+    afterChange: (keys) => void admin.reload(keys),
   };
-
-  // User roles & authorisations
-  const roles = useMemo(() => session.user?.roles || [], [session.user?.roles]);
-  const isAuthorized = useMemo(() => {
-    return roles.some((r) => ['ROLE_MODERATOR', 'MODERATOR', 'ROLE_ADMIN', 'ADMIN'].includes(r));
-  }, [roles]);
-  const isAdmin = useMemo(() => {
-    return roles.some((r) => ['ROLE_ADMIN', 'ADMIN'].includes(r));
-  }, [roles]);
-
-  // 1. Loading State
-  if (session.status === 'loading') {
-    return (
-      <div className="moderator-page" role="status" aria-busy="true">
-        <header className="moderator-topbar">
-          <div className="moderator-brand">
-            <span className="brand-mark">S</span>
-            <div>
-              <strong>STU Marketplace</strong>
-              <small>Bàn làm việc Kiểm duyệt viên</small>
-            </div>
-          </div>
-        </header>
-        <div className="moderator-container moderator-loading-skeleton">
-          <div className="skeleton-box" style={{ height: 48, width: 320, marginBottom: 24 }} />
-          <div className="skeleton-box" style={{ height: 110, width: '100%', marginBottom: 24 }} />
-          <div className="skeleton-box" style={{ height: 52, width: '100%', marginBottom: 24 }} />
-          <div className="skeleton-box" style={{ height: 400, width: '100%' }} />
-        </div>
-      </div>
-    );
-  }
-
-  // 2. Unauthenticated Guest State
-  if (session.status === 'guest' || !session.user) {
-    return (
-      <div className="moderator-page">
-        <header className="moderator-topbar">
-          <Link to="/" className="moderator-brand">
-            <span className="brand-mark">S</span>
-            <div>
-              <strong>STU Marketplace</strong>
-              <small>Bàn làm việc Kiểm duyệt viên</small>
-            </div>
-          </Link>
-        </header>
-        <div
-          data-testid="moderator-login-prompt"
-          role="alert"
-          className="container moderator-auth-barrier"
-        >
-          <div className="moderator-auth-icon prompt">
-            <ShieldAlert size={28} />
-          </div>
-          <h2>Yêu cầu đăng nhập</h2>
-          <p>
-            Vui lòng đăng nhập bằng tài khoản có thẩm quyền (Kiểm duyệt viên / Admin) để truy cập không
-            gian làm việc này.
-          </p>
-          <Link to="/login?redirect=%2Fmoderator" className="button primary">
-            Đăng nhập
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // 3. Unauthorized User State (RBAC barrier)
-  if (!isAuthorized) {
-    return (
-      <div className="moderator-page">
-        <header className="moderator-topbar">
-          <Link to="/" className="moderator-brand">
-            <span className="brand-mark">S</span>
-            <div>
-              <strong>STU Marketplace</strong>
-              <small>Bàn làm việc Kiểm duyệt viên</small>
-            </div>
-          </Link>
-        </header>
-        <div
-          data-testid="moderator-access-denied"
-          role="alert"
-          className="container moderator-auth-barrier"
-        >
-          <div className="moderator-auth-icon denied">
-            <AlertTriangle size={28} />
-          </div>
-          <h2>Truy cập bị từ chối</h2>
-          <p>
-            Quyền truy cập bị từ chối: Bàn làm việc chỉ dành cho Kiểm duyệt viên STU. Bạn không có quyền
-            truy cập không gian kiểm duyệt viên.
-          </p>
-          <Link to="/" className="button">
-            Quay lại trang chủ
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // User initials for avatar
-  const userInitials = (() => {
-    const name = session.user.fullName?.trim();
-    if (!name) return 'KD';
-    const parts = name.split(/\s+/);
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  })();
+  const go = (key: ModScreen) => {
+    setParams(key === 'overview' ? {} : { tab: key });
+    window.scrollTo({ top: 0 });
+  };
+  const reportCount = (reports?.items.filter((r) => r.status === 'PENDING' || r.status === 'INVESTIGATING').length ?? 0) + (openDeals?.total ?? 0);
+  const groups = [
+    { label: '', items: [{ key: 'overview' as ModScreen, label: t('moderator.nav.overview'), icon: LayoutDashboard }] },
+    { label: t('moderator.navGroupQueue'), items: [
+      { key: 'listings' as ModScreen, label: t('moderator.nav.listings'), icon: FileText, count: pending?.total },
+      { key: 'reports' as ModScreen, label: t('moderator.nav.reports'), icon: Flag, count: reportCount },
+    ] },
+    { label: t('moderator.navGroupLookup'), items: [
+      { key: 'keywords' as ModScreen, label: t('moderator.nav.keywords'), icon: Ban },
+      { key: 'logs' as ModScreen, label: t('moderator.nav.logs'), icon: History },
+    ] },
+  ];
+  const userName = session.user?.fullName || t('moderator.roleMod');
+  const collapsed = prefs.nav === 'mini';
 
   return (
-    <div data-testid="moderator-workspace" className="moderator-page moderator-workspace">
-      {/* Topbar Navigation */}
-      <header className="moderator-topbar">
-        <div className="moderator-brand-wrap">
-          <Link to="/moderator" className="moderator-brand" aria-label={t('moderator.brandAria')}>
-            <span className="brand-mark">S</span>
-            <div>
-              <strong>STU Marketplace</strong>
-              <small>{t('moderator.workspaceSubtitle')}</small>
-            </div>
-          </Link>
-          <span className="moderator-role-badge">
-            <ShieldCheck size={12} aria-hidden="true" />
-            {isAdmin ? t('moderator.roleAdmin') : t('moderator.roleMod')}
-          </span>
-        </div>
-
-        <div className="moderator-topbar-tools">
-          <LanguageSwitcher />
-
-          <div className="moderator-user-pill">
-            <span className="moderator-avatar">{userInitials}</span>
-            <span>{session.user.fullName}</span>
-          </div>
-
-          <Link to="/" className="moderator-nav-link" title={t('moderator.backToMarketTitle')}>
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span>{t('moderator.backToMarket')}</span>
-          </Link>
-
-          {isAdmin && (
-            <Link to="/admin" className="moderator-nav-link" title={t('moderator.goToAdminTitle')}>
-              <ShieldCheck size={15} aria-hidden="true" />
-              <span>{t('moderator.adminPage')}</span>
-            </Link>
-          )}
-        </div>
-      </header>
-
-      {/* Main Workspace Body */}
-      <div className="moderator-container">
-        {/* Workspace Header */}
-        <header className="workspace-header">
-          <div>
-            <h1>{t('moderator.headerTitle')}</h1>
-            <p className="user-greeting">
-              {t('moderator.greeting')} <strong>{session.user.fullName}</strong> ({roles.join(', ')})
-            </p>
-          </div>
-          <div className="header-action-group">
-            <button
-              type="button"
-              className="btn-sm"
-              onClick={fetchMetrics}
-              disabled={metricsLoading}
-              title="Cập nhật lại số liệu thống kê"
-            >
-              <RefreshCw size={14} className={metricsLoading ? 'animate-spin' : ''} aria-hidden="true" />
-              <span>{metricsLoading ? t('moderator.loading') : t('moderator.refresh')}</span>
+    <ToastProvider>
+      <div data-testid="moderator-workspace">
+        <AdmShell
+          collapsed={collapsed}
+          brandLabel={t('moderator.brandLabel')}
+          navLabel={t('moderator.menuLabel')}
+          groups={groups}
+          active={active}
+          onNav={go}
+          navExtra={(
+            <div className="adm-nav-group">
+            <p className="adm-nav-label">{t('moderator.navGroupSettings')}</p>
+            <button type="button" className="adm-nav-item" title={collapsed ? t('moderator.tuneTitle') : undefined} onClick={() => setTuneOpen(true)}>
+              <SlidersHorizontal size={18} aria-hidden="true" />
+              <span className="adm-nav-text">{t('moderator.tuneTitle')}</span>
             </button>
-          </div>
-        </header>
-
-        {/* Metrics Overview Row */}
-        <section className="metrics-bar" aria-label="Thống kê kiểm duyệt">
-          <div
-            data-testid="metric-pending-listings"
-            className="metric-card tone-accent"
-            onClick={() => setActiveTab('listings')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('listings')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricPendingListings')}</span>
-              <div className="metric-card-icon">
-                <Newspaper size={18} />
-              </div>
             </div>
-            <strong>{metrics.pendingListings}</strong>
-          </div>
-
-          <div
-            data-testid="metric-pending-verifications"
-            className="metric-card tone-accent"
-            onClick={() => setActiveTab('students')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('students')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricPendingVerifications')}</span>
-              <div className="metric-card-icon">
-                <GraduationCap size={18} />
-              </div>
-            </div>
-            <strong>{metrics.pendingVerifications}</strong>
-          </div>
-
-          <div
-            data-testid="metric-active-disputes"
-            className="metric-card tone-warning"
-            onClick={() => setActiveTab('disputes')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('disputes')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricActiveDisputes')}</span>
-              <div className="metric-card-icon">
-                <Scale size={18} />
-              </div>
-            </div>
-            <strong>{metrics.activeDisputes}</strong>
-          </div>
-
-          <div
-            data-testid="metric-pending-reports"
-            className="metric-card tone-danger"
-            onClick={() => setActiveTab('reports')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('reports')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricPendingReports')}</span>
-              <div className="metric-card-icon">
-                <AlertTriangle size={18} />
-              </div>
-            </div>
-            <strong>{metrics.pendingReports}</strong>
-          </div>
-
-          <div
-            data-testid="metric-total-keywords"
-            className="metric-card tone-accent"
-            onClick={() => setActiveTab('keywords')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('keywords')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricForbiddenKeywords')}</span>
-              <div className="metric-card-icon">
-                <Ban size={18} />
-              </div>
-            </div>
-            <strong>{metrics.totalKeywords}</strong>
-          </div>
-
-          <div
-            data-testid="metric-actions-today"
-            className="metric-card tone-success"
-            onClick={() => setActiveTab('audit')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('audit')}
-          >
-            <div className="metric-card-header">
-              <span>{t('moderator.metricActionsToday')}</span>
-              <div className="metric-card-icon">
-                <History size={18} />
-              </div>
-            </div>
-            <strong>{metrics.actionsToday}</strong>
-          </div>
-        </section>
-
-        {/* Tab Navigation (6 Domains) */}
-        <nav className="tab-navigation" role="tablist" aria-label="Phân hệ kiểm duyệt">
-          <button
-            role="tab"
-            aria-selected={activeTab === 'listings'}
-            data-testid="tab-listings"
-            className={activeTab === 'listings' ? 'active' : ''}
-            onClick={() => setActiveTab('listings')}
-          >
-            <Newspaper size={16} aria-hidden="true" />
-            <span>{t('moderator.tabListings')}</span>
-            {metrics.pendingListings > 0 && (
-              <span className="tab-badge has-pending">{metrics.pendingListings}</span>
-            )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'students'}
-            data-testid="tab-students"
-            className={activeTab === 'students' ? 'active' : ''}
-            onClick={() => setActiveTab('students')}
-          >
-            <GraduationCap size={16} aria-hidden="true" />
-            <span>{t('moderator.tabStudents')}</span>
-            {metrics.pendingVerifications > 0 && (
-              <span className="tab-badge has-pending">{metrics.pendingVerifications}</span>
-            )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'disputes'}
-            data-testid="tab-disputes"
-            className={activeTab === 'disputes' ? 'active' : ''}
-            onClick={() => setActiveTab('disputes')}
-          >
-            <Scale size={16} aria-hidden="true" />
-            <span>{t('moderator.tabDisputes')}</span>
-            {metrics.activeDisputes > 0 && (
-              <span className="tab-badge has-pending">{metrics.activeDisputes}</span>
-            )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'reports'}
-            data-testid="tab-reports"
-            className={activeTab === 'reports' ? 'active' : ''}
-            onClick={() => setActiveTab('reports')}
-          >
-            <AlertTriangle size={16} aria-hidden="true" />
-            <span>{t('moderator.tabReports')}</span>
-            {metrics.pendingReports > 0 && (
-              <span className="tab-badge has-pending">{metrics.pendingReports}</span>
-            )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'keywords'}
-            data-testid="tab-keywords"
-            className={activeTab === 'keywords' ? 'active' : ''}
-            onClick={() => setActiveTab('keywords')}
-          >
-            <Ban size={16} aria-hidden="true" />
-            <span>{t('moderator.tabKeywords')}</span>
-            {metrics.totalKeywords > 0 && (
-              <span className="tab-badge">{metrics.totalKeywords}</span>
-            )}
-          </button>
-
-          <button
-            role="tab"
-            aria-selected={activeTab === 'audit'}
-            data-testid="tab-audit"
-            className={activeTab === 'audit' ? 'active' : ''}
-            onClick={() => setActiveTab('audit')}
-          >
-            <History size={16} aria-hidden="true" />
-            <span>{t('moderator.tabAudit')}</span>
-          </button>
-        </nav>
-
-        {/* Tab Panels */}
-        <main>
-          {activeTab === 'listings' && (
-            <ListingModerationTab
-              onPreviewImage={handlePreviewImage}
-              onRefreshMetrics={fetchMetrics}
-            />
           )}
-
-          {activeTab === 'students' && (
-            <StudentVerificationTab
-              onPreviewImage={handlePreviewImage}
-              onRefreshMetrics={fetchMetrics}
-            />
+          title={t(`moderator.nav.${active}`)}
+          search={<SuggestSearch placeholder={t('moderator.quickSearch')} value={query} onChange={setQuery} hits={hits} onPick={(h) => { setQuery(''); setParams(h.to); }} />}
+          actions={(
+            <Btn variant="ghost" size="sm" onClick={reloadAll} disabled={admin.anyLoading}
+              icon={<RefreshCw size={15} className={admin.anyLoading ? 'adm-spin' : ''} aria-hidden="true" />} aria-label={t('adminUI.sync')} />
           )}
-
-          {activeTab === 'disputes' && (
-            <DisputeResolutionTab
-              onPreviewImage={handlePreviewImage}
-              onRefreshMetrics={fetchMetrics}
-            />
+          userName={userName}
+          roleLabel={isAdmin(session.user?.roles) ? t('adminUI.roleBadge') : t('moderator.roleMod')}
+          menu={(close) => (
+            <>
+              <button role="menuitem" type="button" className="adm-menu-item" onClick={() => { close(); setTuneOpen(true); }}>
+                <SlidersHorizontal size={16} aria-hidden="true" /><span>{t('moderator.tuneTitle')}</span>
+              </button>
+              {isAdmin(session.user?.roles) && (
+                <Link role="menuitem" to="/admin" className="adm-menu-item" onClick={close}>
+                  <LayoutDashboard size={16} aria-hidden="true" /><span>{t('moderator.adminPage')}</span>
+                </Link>
+              )}
+              <Link role="menuitem" to="/" className="adm-menu-item" onClick={close}>
+                <Store size={16} aria-hidden="true" /><span>{t('admin.backToStore')}</span>
+              </Link>
+              <div className="adm-menu-sep" />
+              <Link role="menuitem" to="/account/profile" className="adm-menu-item" onClick={close}>
+                <Settings size={16} aria-hidden="true" /><span>{t('nav.editProfile')}</span>
+              </Link>
+              <Link role="menuitem" to="/account" className="adm-menu-item" onClick={close}>
+                <UserRound size={16} aria-hidden="true" /><span>{t('nav.myAccount')}</span>
+              </Link>
+            </>
           )}
-
-          {activeTab === 'reports' && (
-            <ReportManagementTab
-              onPreviewImage={handlePreviewImage}
-              onRefreshMetrics={fetchMetrics}
-            />
-          )}
-
-          {activeTab === 'keywords' && (
-            <ForbiddenKeywordsTab onRefreshMetrics={fetchMetrics} />
-          )}
-
-          {activeTab === 'audit' && (
-            <AuditLogsTab onRefreshMetrics={fetchMetrics} />
-          )}
-        </main>
+          contentKey={active}
+        >
+          {active === 'overview' && <Overview ctx={ctx} userName={userName} prefs={prefs} onTune={() => setTuneOpen(true)} />}
+          {active === 'listings' && <ListingsReview ctx={ctx} />}
+          {active === 'reports' && <ReportsPanel ctx={ctx} />}
+          {active === 'keywords' && <KeywordsPanel ctx={ctx} />}
+          {active === 'logs' && <LogsPanel ctx={ctx} />}
+        </AdmShell>
+        <TuneDrawer open={tuneOpen} onClose={() => setTuneOpen(false)} prefs={prefs} update={update} reset={reset} syncFailed={syncFailed} />
       </div>
-
-      {/* Shared Image Preview Modal */}
-      <ImagePreviewModal
-        isOpen={imageModal.isOpen}
-        imageUrl={imageModal.imageUrl}
-        title={imageModal.title}
-        onClose={() => setImageModal((prev) => ({ ...prev, isOpen: false }))}
-      />
-    </div>
+    </ToastProvider>
   );
 }
-
-export default ModeratorWorkspace;

@@ -2,6 +2,7 @@ package com.stu.marketplace.listing.controller;
 
 import com.stu.marketplace.common.dto.ApiResponse;
 import com.stu.marketplace.listing.dto.*;
+import com.stu.marketplace.listing.entity.ListingStatus;
 import com.stu.marketplace.listing.security.UserPrincipal;
 import com.stu.marketplace.listing.service.ListingService;
 import com.stu.marketplace.listing.service.PriceCheckService;
@@ -12,6 +13,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/listings")
@@ -63,9 +67,23 @@ public class ListingController {
     public ResponseEntity<ApiResponse<PagedResponse<ListingResponse>>> getMyListings(
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        PagedResponse<ListingResponse> response = listingService.getMyListings(userPrincipal.getId(), page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) List<ListingStatus> status) {
+        PagedResponse<ListingResponse> response = listingService.getMyListings(userPrincipal.getId(), page, size, status);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/my-listings/counts")
+    public ResponseEntity<ApiResponse<Map<ListingStatus, Long>>> getMyListingCounts(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        return ResponseEntity.ok(ApiResponse.success(listingService.countMyListings(userPrincipal.getId())));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteListing(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        listingService.deleteListing(id, userPrincipal.getId());
+        return ResponseEntity.ok(ApiResponse.success("Listing deleted successfully", null));
     }
 
     @GetMapping("/pending")
@@ -126,7 +144,7 @@ public class ListingController {
     @PreAuthorize("hasAnyRole('INTERNAL_SERVICE', 'ADMIN')")
     public ResponseEntity<ApiResponse<ListingResponse>> boostListing(
             @PathVariable Long id,
-            @RequestBody(required = false) java.util.Map<String, Object> request) {
+            @RequestBody(required = false) Map<String, Object> request) {
         int durationDays = 3;
         if (request != null && request.containsKey("durationDays")) {
             Object val = request.get("durationDays");
@@ -138,11 +156,20 @@ public class ListingController {
         return ResponseEntity.ok(ApiResponse.success("Listing boosted successfully", response));
     }
 
+    /** Chỉ gọi nội bộ (identity-service) bằng X-Internal-Service-Key; người dùng thường, kể cả ADMIN, không gọi được. */
+    @PostMapping("/internal/users/{userId}/hide-all")
+    @PreAuthorize("hasRole('INTERNAL_SERVICE')")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> hideAllBySeller(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "Chủ tài khoản đã ngừng hoạt động") String reason) {
+        return ResponseEntity.ok(ApiResponse.success(Map.of("hidden", listingService.hideAllBySeller(userId, reason))));
+    }
+
     @PatchMapping("/{id}/sold-sync")
     @PreAuthorize("hasAnyRole('INTERNAL_SERVICE', 'ADMIN')")
     public ResponseEntity<ApiResponse<ListingResponse>> syncSoldStatus(
             @PathVariable Long id,
-            @RequestBody(required = false) java.util.Map<String, Object> request) {
+            @RequestBody(required = false) Map<String, Object> request) {
         String reason = (request != null && request.containsKey("reason"))
                 ? String.valueOf(request.get("reason"))
                 : "Sold via transaction handover";

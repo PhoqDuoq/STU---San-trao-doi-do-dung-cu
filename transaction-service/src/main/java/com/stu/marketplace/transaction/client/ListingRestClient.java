@@ -9,13 +9,14 @@ import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
+/** Gọi listing-service để chuyển tin sang SOLD khi giao dịch hoàn tất. */
 @Slf4j
 @Component
 public class ListingRestClient implements ListingClient {
 
     private final RestClient restClient;
 
-    @Value("${stu.security.internal-service-key:stu-marketplace-internal-secret-key-2026}")
+    @Value("${stu.security.internal-service-key}")
     private String internalServiceKey;
 
     public ListingRestClient(@Value("${listing.service.url:http://localhost:8082}") String listingServiceUrl) {

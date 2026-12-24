@@ -38,16 +38,18 @@ CREATE TABLE IF NOT EXISTS `comments` (
     INDEX `idx_comments_listing` (`listing_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Table 3: reviews (Post-transaction ratings between students)
-CREATE TABLE IF NOT EXISTS `reviews` (
+-- Table 3: reviews (đánh giá sau giao dịch; một giao dịch = một cuộc trò chuyện đã hoàn tất)
+-- Bản cũ trỏ tới transaction_id không còn dùng nên được xoá và tạo lại.
+DROP TABLE IF EXISTS `reviews`;
+CREATE TABLE `reviews` (
     `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `reviewer_id` BIGINT UNSIGNED NOT NULL COMMENT 'Logical reference to Identity Service',
     `reviewee_id` BIGINT UNSIGNED NOT NULL COMMENT 'Logical reference to Identity Service',
-    `transaction_id` BIGINT UNSIGNED NOT NULL COMMENT 'Logical reference to Transaction Service',
+    `conversation_id` BIGINT UNSIGNED NOT NULL COMMENT 'conversations.id đã hoàn tất (completed_at)',
     `rating` INT NOT NULL COMMENT 'Rating scale 1 to 5 stars',
     `comment` TEXT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY `uk_reviewer_transaction` (`reviewer_id`, `transaction_id`),
+    UNIQUE KEY `uk_reviewer_conversation` (`reviewer_id`, `conversation_id`),
     INDEX `idx_reviews_reviewee` (`reviewee_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -63,16 +65,42 @@ CREATE TABLE IF NOT EXISTS `conversations` (
     INDEX `idx_conversation_buyer` (`buyer_id`),
     INDEX `idx_conversation_seller` (`seller_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Người bán xác nhận "đã bán cho người này" (PATCH /conversations/{id}/complete).
+-- Chạy một lần trên DB đang có; MySQL 8 không có ADD COLUMN IF NOT EXISTS nên chạy lại sẽ báo cột đã tồn tại.
+ALTER TABLE `conversations` ADD COLUMN `completed_at` DATETIME NULL;
 
 -- Table 5: messages (Chat messages)
 CREATE TABLE IF NOT EXISTS `messages` (
     `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `conversation_id` BIGINT UNSIGNED NOT NULL,
     `sender_id` BIGINT UNSIGNED NOT NULL COMMENT 'Logical reference to Identity Service',
-    `message_type` ENUM('TEXT', 'IMAGE', 'LOCATION') NOT NULL DEFAULT 'TEXT',
+    `message_type` ENUM('TEXT', 'IMAGE', 'LOCATION', 'FILE') NOT NULL DEFAULT 'TEXT',
     `content` TEXT NOT NULL,
     `is_read` BOOLEAN NOT NULL DEFAULT FALSE,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE CASCADE,
     INDEX `idx_messages_conversation_date` (`conversation_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table 6: listing_views (lịch sử xem tin theo tài khoản, tối đa 30 dòng/người)
+CREATE TABLE IF NOT EXISTS `listing_views` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `listing_id` BIGINT UNSIGNED NOT NULL,
+  `category_id` BIGINT UNSIGNED NULL,
+  `viewed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uk_view_user_listing` (`user_id`, `listing_id`),
+  INDEX `idx_view_user_time` (`user_id`, `viewed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Table 7: user_searches (RECENT tối đa 5, SAVED tối đa 10 mỗi người)
+CREATE TABLE IF NOT EXISTS `user_searches` (
+  `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `kind` VARCHAR(10) NOT NULL COMMENT 'RECENT hoặc SAVED',
+  `label` VARCHAR(120) NOT NULL,
+  `query` VARCHAR(500) NOT NULL COMMENT 'chuỗi query của /listings, vd keyword=laptop&categoryId=3',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uk_search_user_kind_query` (`user_id`, `kind`, `query`),
+  INDEX `idx_search_user_kind_time` (`user_id`, `kind`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

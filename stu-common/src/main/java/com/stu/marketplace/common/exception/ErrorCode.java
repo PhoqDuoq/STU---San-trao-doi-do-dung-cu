@@ -37,6 +37,7 @@ public enum ErrorCode {
     REFRESH_TOKEN_NOT_FOUND(1013, "Refresh token not found or revoked", HttpStatus.UNAUTHORIZED),
     ACCOUNT_LOCKED(1014, "User account is locked or suspended", HttpStatus.FORBIDDEN),
     ACCOUNT_DISABLED(1015, "User account is disabled", HttpStatus.FORBIDDEN),
+    ACCOUNT_DEACTIVATED(1016, "Tài khoản này đã ngừng hoạt động theo yêu cầu của chủ tài khoản.", HttpStatus.FORBIDDEN),
 
     // Listing Service (2000 - 2999)
     LISTING_NOT_FOUND(2001, "Listing item not found", HttpStatus.NOT_FOUND),
@@ -46,6 +47,7 @@ public enum ErrorCode {
     MAX_IMAGES_EXCEEDED(2005, "Maximum number of listing images exceeded", HttpStatus.BAD_REQUEST),
     CATEGORY_SLUG_EXISTS(2006, "Category with this slug already exists", HttpStatus.CONFLICT),
     LISTING_NOT_APPROVED(2007, "Listing must be reviewed and approved by a moderator before publishing", HttpStatus.BAD_REQUEST),
+    LISTING_FEE_UNPAID(2008, "Tin chưa trả phí đăng nên chưa gửi duyệt được.", HttpStatus.PAYMENT_REQUIRED),
 
     // Interaction Service (3000 - 3999)
     CONVERSATION_NOT_FOUND(3001, "Conversation not found", HttpStatus.NOT_FOUND),

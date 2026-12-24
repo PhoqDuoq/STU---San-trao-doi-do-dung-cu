@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**").permitAll()
+                        // Trình duyệt không gắn được header Authorization vào WebSocket; ChatSocket tự kiểm tra token.
+                        .requestMatchers(HttpMethod.GET, com.stu.marketplace.interaction.realtime.WebSocketConfig.PATH).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/comments/listing/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/favorites/count/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/user/**").permitAll()

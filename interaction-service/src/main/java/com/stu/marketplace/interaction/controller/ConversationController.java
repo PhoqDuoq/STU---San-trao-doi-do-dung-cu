@@ -2,15 +2,23 @@ package com.stu.marketplace.interaction.controller;
 
 import com.stu.marketplace.common.dto.ApiResponse;
 import com.stu.marketplace.interaction.dto.*;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import com.stu.marketplace.interaction.security.UserPrincipal;
+import com.stu.marketplace.interaction.service.ChatFileService;
 import com.stu.marketplace.interaction.service.ConversationService;
 import com.stu.marketplace.interaction.service.MessageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/conversations")
@@ -69,12 +77,47 @@ public class ConversationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
     }
 
+    @PostMapping(value = "/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<MessageResponse>> sendAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(messageService.sendAttachment(principal.getId(), id, file)));
+    }
+
+    /** Luôn là attachment: mở thẳng link cũng chỉ tải về, không chạy trong trang. */
+    @GetMapping("/{id}/messages/{messageId}/attachment")
+    public ResponseEntity<Resource> getAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @PathVariable Long messageId) {
+        ChatFileService.Download file = messageService.getAttachment(principal.getId(), id, messageId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString())
+                .body(file.resource());
+    }
+
     @PatchMapping("/{id}/read")
     public ResponseEntity<ApiResponse<Void>> markAsRead(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable Long id) {
         messageService.markAsRead(principal.getId(), id);
         return ResponseEntity.ok(ApiResponse.success("Messages marked as read", null));
+    }
+
+    @PatchMapping("/{id}/complete")
+    public ResponseEntity<ApiResponse<ConversationResponse>> completeConversation(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(conversationService.completeConversation(principal.getId(), id)));
+    }
+
+    @GetMapping("/listing/{listingId}/buyers")
+    public ResponseEntity<ApiResponse<List<BuyerCandidateResponse>>> getBuyerCandidates(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long listingId) {
+        return ResponseEntity.ok(ApiResponse.success(conversationService.getBuyerCandidates(principal.getId(), listingId)));
     }
 
     @GetMapping("/unread-count")

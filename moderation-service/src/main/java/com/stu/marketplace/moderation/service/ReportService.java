@@ -1,5 +1,6 @@
 package com.stu.marketplace.moderation.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.moderation.dto.*;
@@ -12,14 +13,30 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
 
+/**
+ * Báo cáo vi phạm: người dùng gửi → kiểm duyệt viên nhận xử lý → giải quyết hoặc bác bỏ.
+ * Khi giải quyết có thể gọi identity-service để khoá tài khoản, listing-service để gỡ tin.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReportService {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final ReportRepository reportRepository;
     private final ModerationAuditLogService auditLogService;
@@ -120,8 +137,8 @@ public class ReportService {
 
     private String resolveCurrentAuthHeader() {
         try {
-            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            var attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof ServletRequestAttributes sra) {
                 return sra.getRequest().getHeader("Authorization");
             }
         } catch (Exception ignored) {
@@ -139,6 +156,19 @@ public class ReportService {
                     "Report has already been finalized with status: " + report.getStatus());
         }
 
+        boolean ban = req.getResolutionAction() == ResolutionAction.USER_TEMPORARILY_BANNED
+                || req.getResolutionAction() == ResolutionAction.USER_PERMANENTLY_BANNED;
+        if (ban && report.getTargetType() != ReportTargetType.USER) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Chỉ khoá được tài khoản khi báo cáo nhắm vào người dùng.");
+        }
+        int banDays = req.getBanDurationDays() != null ? req.getBanDurationDays() : 7;
+        if (req.getResolutionAction() == ResolutionAction.USER_TEMPORARILY_BANNED && (banDays < 1 || banDays > 90)) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Khoá tạm từ 1 đến 90 ngày.");
+        }
+        // Cảnh cáo về tin đăng vào hồ sơ người bán: phải biết người bán trước khi đóng báo cáo.
+        Long warnedSellerId = report.getTargetType() == ReportTargetType.LISTING && req.getResolutionAction() == ResolutionAction.WARNING_SENT
+                ? sellerOfListing(report.getTargetId(), authHeader) : null;
+
         report.setStatus(ReportStatus.RESOLVED);
         report.setResolutionAction(req.getResolutionAction());
         report.setResolutionNotes(req.getResolutionNotes());
@@ -155,9 +185,9 @@ public class ReportService {
                         .reportId(report.getId())
                         .penaltyType(PenaltyType.TEMPORARY_BAN)
                         .reason(req.getResolutionNotes())
-                        .durationDays(7) // Standard 7-day temporary ban
+                        .durationDays(banDays)
                         .build(), moderator.getId());
-                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), authHeader);
+                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), banDays, authHeader);
             } else if (req.getResolutionAction() == ResolutionAction.USER_PERMANENTLY_BANNED) {
                 penaltyService.issuePenalty(IssuePenaltyRequest.builder()
                         .userId(report.getTargetId())
@@ -165,7 +195,7 @@ public class ReportService {
                         .penaltyType(PenaltyType.PERMANENT_BAN)
                         .reason(req.getResolutionNotes())
                         .build(), moderator.getId());
-                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), authHeader);
+                lockUserInIdentityService(report.getTargetId(), req.getResolutionNotes(), null, authHeader);
             } else if (req.getResolutionAction() == ResolutionAction.WARNING_SENT) {
                 penaltyService.issuePenalty(IssuePenaltyRequest.builder()
                         .userId(report.getTargetId())
@@ -177,6 +207,13 @@ public class ReportService {
         } else if (report.getTargetType() == ReportTargetType.LISTING
                 && req.getResolutionAction() == ResolutionAction.CONTENT_REMOVED) {
             removeListingInListingService(report.getTargetId(), req.getResolutionNotes(), authHeader);
+        } else if (warnedSellerId != null) {
+            penaltyService.issuePenalty(IssuePenaltyRequest.builder()
+                    .userId(warnedSellerId)
+                    .reportId(report.getId())
+                    .penaltyType(PenaltyType.WARNING)
+                    .reason(req.getResolutionNotes())
+                    .build(), moderator.getId());
         }
 
         auditLogService.logAction(
@@ -190,51 +227,108 @@ public class ReportService {
         return ReportResponse.fromEntity(saved);
     }
 
-    private void lockUserInIdentityService(Long userId, String reason, String authHeader) {
+    @Transactional(readOnly = true)
+    public ReportStatsResponse stats(int days) {
+        if (days != 7 && days != 14 && days != 30) throw new AppException(ErrorCode.BAD_REQUEST, "Chỉ xem được 7, 14 hoặc 30 ngày.");
+        LocalDate first = LocalDate.now().minusDays(days - 1L);
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (ReportStatus s : ReportStatus.values()) byStatus.put(s.name(), 0L);
+        for (Object[] r : reportRepository.countGroupByStatus()) byStatus.put(((ReportStatus) r[0]).name(), (Long) r[1]);
+
+        Map<LocalDate, Long> perDay = new TreeMap<>();
+        for (int i = 0; i < days; i++) perDay.put(first.plusDays(i), 0L);
+        for (Object[] r : reportRepository.countResolvedByDay(first.atStartOfDay())) perDay.computeIfPresent((LocalDate) r[0], (k, v) -> v + (Long) r[1]);
+
+        List<ReportStatsResponse.ModeratorResolved> byModerator = reportRepository.countResolvedByModerator(first.atStartOfDay()).stream()
+                .map(r -> new ReportStatsResponse.ModeratorResolved((Long) r[0], (Long) r[1], (LocalDateTime) r[2]))
+                .sorted(Comparator.comparingLong(ReportStatsResponse.ModeratorResolved::resolved).reversed()).toList();
+        return new ReportStatsResponse(days, byStatus,
+                perDay.entrySet().stream().map(e -> new ReportStatsResponse.DailyResolved(e.getKey(), e.getValue())).toList(), byModerator);
+    }
+
+    /** days = null: khoá vĩnh viễn; có số ngày: khoá tạm, identity-service tự mở khi hết hạn. */
+    private void lockUserInIdentityService(Long userId, String reason, Integer days, String authHeader) {
         if (authHeader == null || authHeader.isBlank()) return;
+        String encodedReason = URLEncoder.encode(
+                reason != null && !reason.isBlank() ? reason : "Vi phạm quy định cộng đồng STU",
+                StandardCharsets.UTF_8);
+        requireSuccess("Chưa khoá được tài khoản",
+                "http://localhost:8081/api/v1/users/admin/" + userId + "/status?active=false&reason=" + encodedReason
+                        + (days != null ? "&days=" + days : "") + "&permanent=" + (days == null), "", authHeader);
+    }
+
+    /** Người bán của tin; không lấy được thì ném lỗi để báo cáo chưa bị đóng. */
+    private Long sellerOfListing(Long listingId, String authHeader) {
+        HttpResponse<String> response;
         try {
-            String encodedReason = java.net.URLEncoder.encode(
-                    reason != null && !reason.isBlank() ? reason : "Vi phạm quy định cộng đồng STU",
-                    java.nio.charset.StandardCharsets.UTF_8);
-            String url = "http://localhost:8081/api/v1/users/admin/" + userId + "/status?active=false&reason=" + encodedReason;
-            sendPatchRequest(url, "", authHeader);
+            response = sendGetRequest("http://localhost:8082/api/v1/listings/" + listingId, authHeader);
         } catch (Exception e) {
-            log.warn("Could not sync user lock to identity-service for userId={}: {}", userId, e.getMessage());
+            log.warn("Cannot read listing {} for warning: {}", listingId, e.getMessage());
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Chưa lấy được người bán của tin, báo cáo vẫn chưa được xử lý. Hãy thử lại sau.");
         }
+        long sellerId = 0;
+        if (response.statusCode() < 400) {
+            try { sellerId = JSON.readTree(response.body()).path("data").path("sellerId").asLong(0); } catch (Exception ignored) { /* xử lý bên dưới */ }
+        }
+        if (sellerId <= 0) {
+            log.warn("Listing {} lookup returned status {}", listingId, response.statusCode());
+            throw new AppException(response.statusCode() == 404 ? ErrorCode.BAD_REQUEST : ErrorCode.SERVICE_UNAVAILABLE,
+                    "Không xác định được người bán của tin này nên chưa ghi cảnh cáo. Báo cáo vẫn chưa được xử lý.");
+        }
+        return sellerId;
+    }
+
+    HttpResponse<String> sendGetRequest(String url, String authHeader) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder()
+                .uri(URI.create(url)).timeout(Duration.ofSeconds(5)).GET();
+        if (authHeader != null && !authHeader.isBlank()) request.header("Authorization", authHeader);
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()
+                .send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private void removeListingInListingService(Long listingId, String reason, String authHeader) {
         if (authHeader == null || authHeader.isBlank()) return;
-        try {
-            String safeReason = (reason != null && !reason.isBlank() ? reason : "Vi phạm quy định đăng tin STU")
-                    .replace("\\", "\\\\")
-                    .replace("\"", "\\\"");
-            String body = "{\"status\":\"REJECTED\",\"reason\":\"" + safeReason + "\"}";
-            String url = "http://localhost:8082/api/v1/listings/" + listingId + "/moderate";
-            sendPatchRequest(url, body, authHeader);
-        } catch (Exception e) {
-            log.warn("Could not sync listing removal to listing-service for listingId={}: {}", listingId, e.getMessage());
-        }
+        String body = JSON.createObjectNode()
+                .put("status", "REJECTED")
+                .put("reason", reason != null && !reason.isBlank() ? reason : "Vi phạm quy định đăng tin STU")
+                .toString();
+        requireSuccess("Chưa gỡ được tin đăng", "http://localhost:8082/api/v1/listings/" + listingId + "/moderate", body, authHeader);
     }
 
-    private void sendPatchRequest(String url, String jsonBody, String authHeader) throws Exception {
-        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                .connectTimeout(java.time.Duration.ofSeconds(3))
+    /** Dịch vụ kia từ chối hoặc không gọi được thì ném lỗi để giao dịch hoàn lại, báo cáo không thành "đã giải quyết". */
+    private void requireSuccess(String failure, String url, String jsonBody, String authHeader) {
+        HttpResponse<String> response;
+        try {
+            response = sendPatchRequest(url, jsonBody, authHeader);
+        } catch (Exception e) {
+            log.warn("Cross-service PATCH {} failed: {}", url, e.getMessage());
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, failure + ", báo cáo vẫn chưa được xử lý. Hãy thử lại sau.");
+        }
+        int status = response.statusCode();
+        if (status < 400) return;
+        log.warn("Cross-service PATCH {} returned status {}: {}", url, status, response.body());
+        String detail = "";
+        try {
+            detail = JSON.readTree(response.body()).path("message").asText("");
+        } catch (Exception ignored) {
+            // Thân phản hồi không phải JSON: dùng câu báo chung
+        }
+        throw new AppException(status == 403 ? ErrorCode.FORBIDDEN : status < 500 ? ErrorCode.BAD_REQUEST : ErrorCode.SERVICE_UNAVAILABLE,
+                failure + ", báo cáo vẫn chưa được xử lý. " + detail);
+    }
+
+    HttpResponse<String> sendPatchRequest(String url, String jsonBody, String authHeader) throws Exception {
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
                 .build();
-        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
-                .uri(java.net.URI.create(url))
-                .timeout(java.time.Duration.ofSeconds(5))
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(10)) // khoá tài khoản còn chờ ẩn tin, tối đa 8 giây
                 .header("Authorization", authHeader)
                 .header("Content-Type", "application/json")
-                .method("PATCH", java.net.http.HttpRequest.BodyPublishers.ofString(jsonBody))
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
                 .build();
-        java.net.http.HttpResponse<String> response =
-                client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() >= 400) {
-            log.warn("Cross-service PATCH {} returned status {}: {}", url, response.statusCode(), response.body());
-        } else {
-            log.info("Cross-service PATCH {} succeeded with status {}", url, response.statusCode());
-        }
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Transactional

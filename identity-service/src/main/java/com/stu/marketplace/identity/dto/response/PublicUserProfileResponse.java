@@ -9,8 +9,8 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * Sanitized public user profile representation.
- * Excludes sensitive PII such as email, phone number, and student code.
+ * Hồ sơ công khai: không bao giờ có email, MSSV, CCCD, địa chỉ.
+ * phone chỉ có khi chủ tài khoản bật showPhone và tài khoản còn hoạt động.
  */
 @Data
 @NoArgsConstructor
@@ -23,6 +23,11 @@ public class PublicUserProfileResponse {
     private String avatarUrl;
     private String department;
     private String faculty;
+    private String bio;
+    private String handle;
+    private String phone;
+    /** false khi tài khoản không còn hoạt động; không lộ trạng thái chi tiết. */
+    private boolean active;
     private VerificationStatus verificationStatus;
     private boolean isStudentVerified;
     private LocalDateTime createdAt;

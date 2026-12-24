@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -52,11 +53,12 @@ public class TransactionController {
     }
 
     @GetMapping("/disputes")
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
     public ResponseEntity<ApiResponse<PagedResponse<TransactionResponse>>> getDisputedTransactions(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        PagedResponse<TransactionResponse> response = transactionService.getDisputedTransactions(page, size);
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "false") boolean resolved) {
+        PagedResponse<TransactionResponse> response = transactionService.getDisputedTransactions(page, size, resolved);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -106,6 +108,16 @@ public class TransactionController {
             @Valid @RequestBody TransactionCancelRequest request) {
         TransactionResponse response = transactionService.cancelTransaction(principal.getId(), principal.getAuthorities(), id, request);
         return ResponseEntity.ok(ApiResponse.success("Transaction cancelled successfully", response));
+    }
+
+    @PatchMapping("/{id}/settle")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MODERATOR')")
+    public ResponseEntity<ApiResponse<TransactionResponse>> settleDispute(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @Valid @RequestBody TransactionCancelRequest request) {
+        TransactionResponse response = transactionService.settleDispute(principal.getId(), id, request);
+        return ResponseEntity.ok(ApiResponse.success("Dispute settled", response));
     }
 
     @PatchMapping("/{id}/dispute")

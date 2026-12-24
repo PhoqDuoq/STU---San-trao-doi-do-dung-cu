@@ -1,6 +1,7 @@
 package com.stu.marketplace.moderation.service;
 
 import com.stu.marketplace.common.exception.AppException;
+import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.moderation.dto.*;
 import com.stu.marketplace.moderation.entity.*;
 import com.stu.marketplace.moderation.repository.ReportRepository;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(MockitoExtension.class)
 class ReportServiceTest {
@@ -209,6 +211,33 @@ class ReportServiceTest {
     }
 
     @Test
+    @DisplayName("resolveReport fails when the lock is refused or unreachable, and never bans from a listing report")
+    void resolveReport_lockRefused_fails() throws Exception {
+        Report report = Report.builder().id(2L).targetType(ReportTargetType.USER).targetId(25L).status(ReportStatus.INVESTIGATING).build();
+        when(reportRepository.findById(2L)).thenAnswer(i -> { report.setStatus(ReportStatus.INVESTIGATING); return Optional.of(report); });
+        when(reportRepository.save(any(Report.class))).thenReturn(report);
+        ResolveReportRequest ban = ResolveReportRequest.builder().resolutionAction(ResolutionAction.USER_PERMANENTLY_BANNED).resolutionNotes("Lừa đảo").build();
+
+        java.net.http.HttpResponse<String> refused = mock();
+        when(refused.statusCode()).thenReturn(403);
+        when(refused.body()).thenReturn("{\"message\":\"Chỉ quản trị viên được khoá\"}");
+        ReportService service = spy(reportService);
+        doReturn(refused).doThrow(new java.net.ConnectException("down")).when(service).sendPatchRequest(anyString(), anyString(), anyString());
+
+        assertThatThrownBy(() -> service.resolveReport(2L, ban, moderatorPrincipal, "Bearer t"))
+                .isInstanceOf(AppException.class).hasMessageContaining("Chỉ quản trị viên được khoá").hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        assertThatThrownBy(() -> service.resolveReport(2L, ban, moderatorPrincipal, "Bearer t"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SERVICE_UNAVAILABLE);
+        verify(service, times(2)).sendPatchRequest(endsWith("&permanent=true"), anyString(), anyString());
+        verify(auditLogService, never()).logAction(any(), eq("RESOLVE_REPORT"), any(), any(), any());
+
+        when(reportRepository.findById(1L)).thenReturn(Optional.of(testReport)); // báo cáo về tin đăng
+        assertThatThrownBy(() -> service.resolveReport(1L, ban, moderatorPrincipal, "Bearer t"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
+        verify(service, times(2)).sendPatchRequest(anyString(), anyString(), anyString());
+    }
+
+    @Test
     @DisplayName("dismissReport transitions status to DISMISSED")
     void dismissReport_success() {
         testReport.setStatus(ReportStatus.INVESTIGATING);
@@ -225,5 +254,61 @@ class ReportServiceTest {
         assertThat(testReport.getStatus()).isEqualTo(ReportStatus.DISMISSED);
         assertThat(testReport.getResolutionAction()).isEqualTo(ResolutionAction.NO_ACTION);
         verify(auditLogService).logAction(eq(999L), eq("DISMISS_REPORT"), eq("REPORT"), eq(1L), anyString());
+    }
+
+    @Test
+    void statsRejectsBadDaysAndFillsEmptyDays() {
+        org.junit.jupiter.api.Assertions.assertThrows(com.stu.marketplace.common.exception.AppException.class, () -> reportService.stats(10));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDateTime last = java.time.LocalDateTime.now();
+        when(reportRepository.countGroupByStatus()).thenReturn(java.util.List.<Object[]>of(new Object[]{ReportStatus.PENDING, 4L}));
+        when(reportRepository.countResolvedByDay(today.minusDays(6).atStartOfDay())).thenReturn(java.util.List.<Object[]>of(new Object[]{today, 3L}));
+        when(reportRepository.countResolvedByModerator(today.minusDays(6).atStartOfDay())).thenReturn(java.util.List.<Object[]>of(new Object[]{9L, 3L, last}));
+
+        var r = reportService.stats(7);
+
+        assertEquals(4L, r.byStatus().get("PENDING"));
+        assertEquals(0L, r.byStatus().get("RESOLVED"));
+        assertEquals(7, r.daily().size());
+        assertEquals(0L, r.daily().get(0).resolved());
+        assertEquals(3L, r.daily().get(6).resolved());
+        assertEquals(9L, r.byModerator().get(0).moderatorId());
+        assertEquals(last, r.byModerator().get(0).lastResolvedAt());
+    }
+
+    @Test
+    @DisplayName("Temporary ban sends days to identity; listing warning goes on the seller's record, or the report stays open")
+    void resolveReport_daysAndListingWarning() throws Exception {
+        java.net.http.HttpResponse<String> okResp = mock();
+        when(okResp.statusCode()).thenReturn(200);
+        when(okResp.body()).thenReturn("{\"data\":{\"id\":100,\"sellerId\":42}}");
+        ReportService service = spy(reportService);
+        doReturn(okResp).when(service).sendPatchRequest(anyString(), anyString(), anyString());
+
+        Report userReport = Report.builder().id(2L).targetType(ReportTargetType.USER).targetId(25L).status(ReportStatus.INVESTIGATING).build();
+        when(reportRepository.findById(2L)).thenReturn(Optional.of(userReport));
+        when(reportRepository.save(any(Report.class))).thenAnswer(i -> i.getArgument(0));
+        service.resolveReport(2L, ResolveReportRequest.builder().resolutionAction(ResolutionAction.USER_TEMPORARILY_BANNED)
+                .banDurationDays(14).resolutionNotes("Spam").build(), moderatorPrincipal, "Bearer t");
+        verify(service).sendPatchRequest(contains("&days=14&permanent=false"), anyString(), anyString());
+
+        userReport.setStatus(ReportStatus.INVESTIGATING);
+        assertThatThrownBy(() -> service.resolveReport(2L, ResolveReportRequest.builder().resolutionAction(ResolutionAction.USER_TEMPORARILY_BANNED)
+                .banDurationDays(91).resolutionNotes("x").build(), moderatorPrincipal, "Bearer t"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BAD_REQUEST);
+
+        // Cảnh cáo trên báo cáo tin đăng
+        testReport.setStatus(ReportStatus.INVESTIGATING);
+        when(reportRepository.findById(1L)).thenReturn(Optional.of(testReport));
+        doThrow(new java.net.ConnectException("down")).doReturn(okResp).when(service).sendGetRequest(anyString(), anyString());
+        ResolveReportRequest warn = ResolveReportRequest.builder().resolutionAction(ResolutionAction.WARNING_SENT).resolutionNotes("Ảnh sai").build();
+        assertThatThrownBy(() -> service.resolveReport(1L, warn, moderatorPrincipal, "Bearer t"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.SERVICE_UNAVAILABLE);
+        assertThat(testReport.getStatus()).isEqualTo(ReportStatus.INVESTIGATING); // chưa đóng
+        verify(penaltyService, never()).issuePenalty(argThat(p -> p.getPenaltyType() == PenaltyType.WARNING), any());
+
+        service.resolveReport(1L, warn, moderatorPrincipal, "Bearer t");
+        verify(penaltyService).issuePenalty(argThat(p -> p.getUserId().equals(42L) && p.getPenaltyType() == PenaltyType.WARNING), eq(999L));
+        assertThat(testReport.getStatus()).isEqualTo(ReportStatus.RESOLVED);
     }
 }

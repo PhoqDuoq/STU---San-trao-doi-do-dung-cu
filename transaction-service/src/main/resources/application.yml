@@ -33,7 +33,7 @@ jwt:
 
 stu:
   security:
-    internal-service-key: ${INTERNAL_SERVICE_KEY:stu-marketplace-internal-secret-key-2026}
+    internal-service-key: ${INTERNAL_SERVICE_KEY}
 
 listing:
   service:

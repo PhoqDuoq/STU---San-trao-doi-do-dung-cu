@@ -3,14 +3,12 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 
 import { AdminDashboardPage } from '@/features/admin/AdminDashboard';
 import { ModeratorWorkspace } from '@/features/moderator/ModeratorWorkspace';
 import { AccountMenu } from '@/features/session/AccountMenu';
 import { safeReturn, protectedApi } from '@/features/session/client';
-import { moderatorApi } from '@/features/moderator/moderatorApi';
 
 // ============================================================================
 // 1. Session Mocking Harness
@@ -275,9 +273,10 @@ describe('RBAC E2E', () => {
 
         // Admin dashboard retains and displays core system administration modules
         expect(screen.getAllByRole('button', { name: /danh mục/i })[0]).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /người dùng & sv/i })[0]).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /đơn & thanh toán/i })[0]).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /nhật ký kiểm duyệt/i })[0]).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /người dùng/i })[0]).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /kiểm duyệt viên/i })[0]).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /hoá đơn/i })[0]).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /nhật ký/i })[0]).toBeInTheDocument();
       });
 
       it('[T1-R1-02] Total Removal of Operational Moderation from Admin', async () => {
@@ -306,25 +305,25 @@ describe('RBAC E2E', () => {
         });
 
         // Dedicated Moderator workspace retains all operational moderation capabilities:
-        expect(screen.getByTestId('tab-listings')).toBeInTheDocument();
-        expect(screen.getByTestId('tab-students')).toBeInTheDocument();
-        expect(screen.getByTestId('tab-disputes')).toBeInTheDocument();
-        expect(screen.getByTestId('tab-reports')).toBeInTheDocument();
-        expect(screen.getByTestId('tab-keywords')).toBeInTheDocument();
-        expect(screen.getByTestId('tab-audit')).toBeInTheDocument();
+        const nav = screen.getByRole('navigation', { name: /menu kiểm duyệt/i });
+        for (const name of [/tổng quan/i, /duyệt tin đăng/i, /báo cáo vi phạm/i, /từ khoá cấm/i, /nhật ký/i]) {
+          expect(within(nav).getByRole('button', { name })).toBeInTheDocument();
+        }
       });
 
       it('[T1-R1-04] Admin Moderator Account Management Workflow', async () => {
         setTestSession('ADMIN');
         renderAdminDashboard();
 
-        fireEvent.click(screen.getAllByRole('button', { name: /người dùng & sv/i })[0]);
-        fireEvent.click(await screen.findByRole('button', { name: 'Tạo kiểm duyệt viên' }));
+        fireEvent.click(screen.getAllByRole('button', { name: /kiểm duyệt viên/i })[0]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Tạo tài khoản' }));
 
         const dialog = screen.getByRole('dialog');
         fireEvent.change(within(dialog).getByLabelText(/họ và tên/i), { target: { value: 'Lê Moderator' } });
         fireEvent.change(within(dialog).getByLabelText(/^email/i), { target: { value: 'mod.le@stu.edu.vn' } });
         fireEvent.change(within(dialog).getByLabelText(/mật khẩu/i), { target: { value: 'Moderator@2026' } });
+        fireEvent.change(within(dialog).getByLabelText(/số điện thoại/i), { target: { value: '0901234567' } });
+        fireEvent.change(within(dialog).getByLabelText(/ngày sinh/i), { target: { value: '1995-05-10' } });
         fireEvent.change(within(dialog).getByLabelText(/số cccd/i), { target: { value: '079201001234' } });
         fireEvent.change(within(dialog).getByLabelText(/hộ khẩu thường trú/i), { target: { value: '180 Cao Lỗ, Quận 8, TP.HCM' } });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Tạo kiểm duyệt viên' }));
@@ -405,7 +404,7 @@ describe('RBAC E2E', () => {
         await waitFor(() => {
           expect(screen.getByTestId('moderator-access-denied')).toBeInTheDocument();
         });
-        expect(screen.getByText(/quyền truy cập bị từ chối/i)).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: /chỉ dành cho kiểm duyệt viên/i })).toBeInTheDocument();
       });
 
       it('[T2-R1-05] Missing or Empty Roles Array Boundary', () => {

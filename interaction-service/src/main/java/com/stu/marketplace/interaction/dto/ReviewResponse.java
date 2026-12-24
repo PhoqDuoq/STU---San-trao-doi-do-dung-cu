@@ -13,7 +13,7 @@ public class ReviewResponse {
     private Long id;
     private Long reviewerId;
     private Long revieweeId;
-    private Long transactionId;
+    private Long conversationId;
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;

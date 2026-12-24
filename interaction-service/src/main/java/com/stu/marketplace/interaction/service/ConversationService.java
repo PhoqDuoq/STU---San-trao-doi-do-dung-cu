@@ -6,6 +6,7 @@ import com.stu.marketplace.interaction.dto.*;
 import com.stu.marketplace.interaction.entity.Conversation;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
 import com.stu.marketplace.interaction.repository.MessageRepository;
+import com.stu.marketplace.interaction.client.IdentityUserClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Cuộc trò chuyện giữa người mua và người bán về một tin; người bán đánh dấu hoàn tất khi đã giao đồ. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,6 +27,7 @@ public class ConversationService {
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final IdentityUserClient identityUserClient;
 
     @Transactional
     public ConversationResponse startOrGetConversation(Long buyerId, CreateConversationRequest request) {
@@ -35,6 +38,7 @@ public class ConversationService {
         Conversation conversation = conversationRepository
                 .findByListingIdAndBuyerIdAndSellerId(request.getListingId(), buyerId, request.getSellerId())
                 .orElseGet(() -> {
+                    identityUserClient.requireActive(buyerId, request.getSellerId());
                     Conversation newConv = Conversation.builder()
                             .listingId(request.getListingId())
                             .buyerId(buyerId)
@@ -52,7 +56,7 @@ public class ConversationService {
 
     @Transactional(readOnly = true)
     public ResponseStatsResponse getResponseStats(Long sellerId) {
-        java.time.LocalDateTime since = java.time.LocalDateTime.now().minusDays(90);
+        LocalDateTime since = LocalDateTime.now().minusDays(90);
         return ResponseStatsResponse.of(
                 conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(sellerId, since),
                 conversationRepository.countRespondedBySeller(sellerId, since));
@@ -89,6 +93,32 @@ public class ConversationService {
         return mapToResponse(conversation, userId);
     }
 
+    /** Người bán xác nhận đã bán tin cho người mua của cuộc trò chuyện. Gọi lại là no-op. */
+    @Transactional
+    public ConversationResponse completeConversation(Long userId, Long conversationId) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new AppException(ErrorCode.CONVERSATION_NOT_FOUND));
+        if (!conversation.getSellerId().equals(userId)) {
+            throw new AppException(ErrorCode.FORBIDDEN, "Only the seller can mark this conversation as completed");
+        }
+        if (conversation.getCompletedAt() == null) {
+            if (conversationRepository.existsByListingIdAndCompletedAtIsNotNullAndIdNot(conversation.getListingId(), conversationId)) {
+                throw new AppException(ErrorCode.CONFLICT, "This listing has already been sold to another buyer");
+            }
+            conversation.setCompletedAt(LocalDateTime.now());
+            conversationRepository.save(conversation);
+        }
+        return mapToResponse(conversation, userId);
+    }
+
+    /** Người đã nhắn về một tin của tôi, để chọn người mua khi đánh dấu đã bán. */
+    @Transactional(readOnly = true)
+    public List<BuyerCandidateResponse> getBuyerCandidates(Long sellerId, Long listingId) {
+        return conversationRepository.findByListingIdAndSellerIdOrderByLastMessageAtDesc(listingId, sellerId).stream()
+                .map(c -> new BuyerCandidateResponse(c.getId(), c.getBuyerId(), c.getLastMessageAt()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public UnreadCountResponse getTotalUnreadCount(Long userId) {
         long count = messageRepository.countTotalUnreadMessagesForUser(userId);
@@ -98,15 +128,7 @@ public class ConversationService {
     private ConversationResponse mapToResponse(Conversation conversation, Long currentUserId) {
         MessageResponse lastMessageResponse = messageRepository
                 .findTopByConversationIdOrderByCreatedAtDesc(conversation.getId())
-                .map(m -> MessageResponse.builder()
-                        .id(m.getId())
-                        .conversationId(conversation.getId())
-                        .senderId(m.getSenderId())
-                        .messageType(m.getMessageType())
-                        .content(m.getContent())
-                        .isRead(m.getIsRead())
-                        .createdAt(m.getCreatedAt())
-                        .build())
+                .map(MessageResponse::of)
                 .orElse(null);
 
         long unreadCount = messageRepository.countUnreadMessagesByConversation(conversation.getId(), currentUserId);
@@ -120,6 +142,7 @@ public class ConversationService {
                 .createdAt(conversation.getCreatedAt())
                 .lastMessage(lastMessageResponse)
                 .unreadCount(unreadCount)
+                .completedAt(conversation.getCompletedAt())
                 .build();
     }
 }

@@ -12,7 +12,6 @@ export function LanguageSettingsPanel() {
   return (
     <>
       <PageHeader
-        title={t('admin.languages')}
         description={t('admin.langSettingsDesc')}
         actions={
           <div className="adm-preview-box">

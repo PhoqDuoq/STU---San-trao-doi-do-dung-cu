@@ -43,9 +43,19 @@ public class ReviewController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @GetMapping("/transaction/{transactionId}")
-    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByTransaction(@PathVariable Long transactionId) {
-        List<ReviewResponse> response = reviewService.getReviewsByTransaction(transactionId);
+    @GetMapping("/pending")
+    public ResponseEntity<ApiResponse<List<ReviewTaskResponse>>> getPendingReviews(@AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(reviewService.getPendingReviews(principal.getId())));
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<ApiResponse<List<ReviewTaskResponse>>> getMyReviews(@AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(reviewService.getMyReviews(principal.getId())));
+    }
+
+    @GetMapping("/conversation/{conversationId}")
+    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByConversation(@PathVariable Long conversationId) {
+        List<ReviewResponse> response = reviewService.getReviewsByConversation(conversationId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

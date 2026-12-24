@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Tin đã lưu của người dùng. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

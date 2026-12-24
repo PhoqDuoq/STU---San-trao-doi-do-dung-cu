@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Ghi nhận hình thức xử phạt người dùng (cảnh cáo, khoá tạm, khoá). */
 @Slf4j
 @Service
 @RequiredArgsConstructor

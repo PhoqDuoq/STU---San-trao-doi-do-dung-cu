@@ -73,3 +73,7 @@ playwright-report/
 .agents/
 hinh anh/
 docs/evidence/
+
+# Video tin đăng do listing-service lưu
+uploads/
+**/uploads/

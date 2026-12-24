@@ -19,6 +19,8 @@ public class ListingFilterRequest {
     private BigDecimal maxPrice;
     private ItemCondition condition;
     private ListingStatus status;
+    /** Chỉ nhân sự: không lọc trạng thái (tab "Tất cả" ở trang quản trị). Mặc định vẫn chỉ tin đang hiển thị. */
+    private Boolean allStatuses;
 
     @Builder.Default
     private int page = 0;

@@ -205,4 +205,42 @@ class InteractionControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.averageRating").value(4.8))
                 .andExpect(jsonPath("$.data.totalReviews").value(10));
     }
+
+    @Test
+    @DisplayName("POST /api/v1/reviews validates rating range and comment length before the service")
+    void testSubmitReview_Validation_Returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"conversationId\":5,\"rating\":0}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"conversationId\":5,\"rating\":4,\"comment\":\"" + "a".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(reviewService);
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/reviews/pending returns my pending reviews")
+    void testGetPendingReviews_Returns200() throws Exception {
+        when(reviewService.getPendingReviews(10L)).thenReturn(List.of(
+                new com.stu.marketplace.interaction.dto.ReviewTaskResponse(5L, 100L, 20L, "SELLER", LocalDateTime.now(), null, null, null)));
+
+        mockMvc.perform(get("/api/v1/reviews/pending"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].conversationId").value(5L))
+                .andExpect(jsonPath("$.data[0].role").value("SELLER"))
+                .andExpect(jsonPath("$.data[0].otherUserId").value(20L));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/v1/conversations/{id}/complete propagates 403 for a non-seller")
+    void testCompleteConversation_Forbidden() throws Exception {
+        when(conversationService.completeConversation(10L, 5L))
+                .thenThrow(new com.stu.marketplace.common.exception.AppException(com.stu.marketplace.common.exception.ErrorCode.FORBIDDEN));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1/conversations/5/complete"))
+                .andExpect(status().isForbidden());
+    }
 }
+

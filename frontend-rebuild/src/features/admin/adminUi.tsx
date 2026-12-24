@@ -9,8 +9,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Inbox, Search, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Inbox, RefreshCw, Search, X, XCircle } from 'lucide-react';
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -29,21 +30,43 @@ export function formatDate(value?: string | null, withTime = false): string {
     : { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export const compactNumber = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 
 /* ---------------------------------------------------------------- layout */
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+/** Dòng mô tả + nút của màn; tên màn là <h1> trên thanh đầu trang. */
+export function PageHeader({ description, actions }: { description?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="adm-page-header">
-      <div>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
-      </div>
+    <div className="adm-head">
+      <p>{description}</p>
       {actions && <div className="adm-page-actions">{actions}</div>}
-    </header>
+    </div>
   );
 }
+
+/** Bộ lọc nằm trên URL (?status=, ?q=…) để Back và tải lại vẫn đúng; đổi bộ lọc không thêm mục lịch sử. */
+export function useUrlParam(name: string, fallback = ''): [string, (v: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const set = useCallback((v: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (!v || v === fallback) next.delete(name); else next.set(name, v);
+    return next;
+  }, { replace: true }), [name, fallback, setParams]);
+  return [params.get(name) ?? fallback, set];
+}
+
+/** Một khối lỗi riêng: khối khác vẫn hiện bình thường, không bao giờ hiện 0 thay cho lỗi. */
+export function BlockError({ message, onRetry }: { message?: string; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="adm-block-error" role="alert">
+      <span><AlertTriangle size={16} aria-hidden="true" />{message || t('adminUI.blockError')}</span>
+      <Btn size="sm" icon={<RefreshCw size={14} aria-hidden="true" />} onClick={onRetry}>{t('adminUI.retry')}</Btn>
+    </div>
+  );
+}
+
+/** Ô trống giữ chỗ cho nút không có ở hàng này, để cột nút luôn thẳng. */
+export const Gap = () => <span className="adm-gap" aria-hidden="true" />;
 
 export function Card({ title, description, actions, children, flush, className = '' }: {
   title?: ReactNode;
@@ -107,14 +130,16 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options, label }: {
+export function Segmented<T extends string>({ value, onChange, options, label, variant = 'tabs' }: {
   value: T;
   onChange: (v: T) => void;
   options: Array<{ value: T; label: string; count?: number }>;
   label: string;
+  /** tabs: tab gạch chân đầu bảng (demo); pill: nút gộp cho lựa chọn ngắn. */
+  variant?: 'tabs' | 'pill';
 }) {
   return (
-    <div className="adm-segmented" role="tablist" aria-label={label}>
+    <div className={`adm-segmented ${variant === 'pill' ? 'pill' : ''}`} role="tablist" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -153,9 +178,9 @@ export function Badge({ tone = 'neutral', children, dot = true }: { tone?: Tone;
   return <span className={`adm-badge ${tone}`}>{dot && <i aria-hidden="true" />}{children}</span>;
 }
 
-export function Avatar({ name, src, size = 32 }: { name?: string | null; src?: string | null; size?: number }) {
+export function Avatar({ name, src, size = 32, off }: { name?: string | null; src?: string | null; size?: number; off?: boolean }) {
   return (
-    <span className="adm-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
+    <span className={`adm-avatar ${off ? 'off' : ''}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }} aria-hidden="true">
       {src ? <img src={src} alt="" /> : initialsOf(name)}
     </span>
   );
@@ -199,10 +224,11 @@ export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: nu
 
 /* ---------------------------------------------------------------- pagination */
 
-export function usePagination<T>(items: T[], pageSize = 10) {
+export function usePagination<T>(items: T[], pageSize = 10, resetKey?: unknown) {
   const [page, setPage] = useState(1);
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   useEffect(() => { if (page > totalPages) setPage(1); }, [page, totalPages]);
+  useEffect(() => { setPage(1); }, [resetKey]);
   const pageItems = useMemo(() => items.slice((page - 1) * pageSize, page * pageSize), [items, page, pageSize]);
   return { page, setPage, totalPages, pageItems, total: items.length, pageSize };
 }
@@ -218,13 +244,8 @@ export function Pagination({ page, totalPages, total, pageSize, onChange }: {
     <div className="adm-pagination">
       <span>{t('adminUI.showingRange', { from, to, total })}</span>
       <div>
-        <button type="button" className="adm-icon-btn" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label={t('adminUI.prevPage')}>
-          <ChevronLeft size={16} />
-        </button>
-        <span className="adm-page-indicator">{page} / {totalPages}</span>
-        <button type="button" className="adm-icon-btn" disabled={page >= totalPages} onClick={() => onChange(page + 1)} aria-label={t('adminUI.nextPage')}>
-          <ChevronRight size={16} />
-        </button>
+        <Btn size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label={t('adminUI.prevPage')}>{t('adminUI.prev')}</Btn>
+        <Btn size="sm" disabled={page >= totalPages} onClick={() => onChange(page + 1)} aria-label={t('adminUI.nextPage')}>{t('adminUI.next')}</Btn>
       </div>
     </div>
   );
@@ -295,13 +316,20 @@ export function Modal({ open, onClose, title, description, children, footer, siz
 }
 
 /** Confirm dialog with optional reason textarea. Resolves through onConfirm. */
-export function ConfirmDialog({ open, title, message, confirmLabel, tone = 'danger', withReason, busy, onCancel, onConfirm }: {
+export function ConfirmDialog({ open, title, message, confirmLabel, tone = 'danger', withReason, requireReason, suggestions, extra, reasonLabel, busy, onCancel, onConfirm }: {
   open: boolean;
   title: string;
   message: ReactNode;
   confirmLabel: string;
   tone?: 'danger' | 'primary';
   withReason?: boolean;
+  /** Bắt buộc nhập lý do: nút xác nhận chỉ bấm được khi đã có lý do. */
+  requireReason?: boolean;
+  /** Lý do gợi ý: bấm để điền vào ô lý do. */
+  suggestions?: string[];
+  /** Nội dung thêm giữa lời nhắc và ô lý do (vd. chọn biện pháp). */
+  extra?: ReactNode;
+  reasonLabel?: string;
   busy?: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
@@ -318,7 +346,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, tone = 'dang
       footer={
         <>
           <Btn variant="ghost" onClick={onCancel} disabled={busy}>{t('adminUI.cancel')}</Btn>
-          <Btn variant={tone} onClick={() => onConfirm(reason.trim())} disabled={busy}>{busy ? t('adminUI.processing') : confirmLabel}</Btn>
+          <Btn variant={tone} onClick={() => onConfirm(reason.trim())} disabled={busy || (requireReason && !reason.trim())}>{busy ? t('adminUI.processing') : confirmLabel}</Btn>
         </>
       }
     >
@@ -326,10 +354,16 @@ export function ConfirmDialog({ open, title, message, confirmLabel, tone = 'dang
         <span className={`adm-confirm-icon ${tone}`}><AlertTriangle size={20} aria-hidden="true" /></span>
         <div className="adm-confirm-text">{message}</div>
       </div>
-      {withReason && (
-        <Field label={t('adminUI.reasonLabel')} hint={t('adminUI.reasonHint')} full>
-          <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+      {extra}
+      {(withReason || requireReason) && (
+        <Field label={`${reasonLabel ?? t('adminUI.reasonLabel')}${requireReason ? ' *' : ''}`} hint={t('adminUI.reasonHint')} full>
+          <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} required={requireReason} />
         </Field>
+      )}
+      {(withReason || requireReason) && !!suggestions?.length && (
+        <div className="adm-chips">
+          {suggestions.map((s) => <button key={s} type="button" className="adm-chip" onClick={() => setReason(s)}>{s}</button>)}
+        </div>
       )}
     </Modal>
   );

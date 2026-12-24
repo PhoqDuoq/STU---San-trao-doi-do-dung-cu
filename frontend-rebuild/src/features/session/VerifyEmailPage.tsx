@@ -67,9 +67,20 @@ export function VerifyEmailPage() {
   }, [token, session.status, navigate]);
 
   return (
-    <section className="container" style={{ maxWidth: 540, margin: '60px auto', padding: '0 16px' }}>
-      <div style={{ background: '#ffffff', borderRadius: 16, padding: '40px 32px', textAlign: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 64, borderRadius: '50%', marginBottom: 20, background: status === 'loading' ? '#f1f5f9' : status === 'success' ? '#dcfce7' : '#fee2e2' }}>
+    <section>
+      <div style={{ textAlign: 'center' }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 64,
+            height: 64,
+            borderRadius: '50%',
+            marginBottom: 20,
+            background: status === 'loading' ? '#f1f5f9' : status === 'success' ? '#dcfce7' : '#fee2e2',
+          }}
+        >
           {status === 'loading' ? (
             <Loader2 size={32} color="#64748b" className="animate-spin" />
           ) : status === 'success' ? (
@@ -79,18 +90,20 @@ export function VerifyEmailPage() {
           )}
         </div>
 
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>
-          {status === 'loading' ? 'Đang xác minh email STU…' : status === 'success' ? 'Xác minh email thành công!' : 'Xác minh không thành công'}
+        <h1 style={{ marginBottom: 12 }}>
+          {status === 'loading'
+            ? 'Đang xác minh email STU…'
+            : status === 'success'
+              ? 'Xác minh email thành công!'
+              : 'Xác minh không thành công'}
         </h1>
 
         <p style={{ color: '#475569', fontSize: 15, lineHeight: 1.6, marginBottom: 28 }}>
-          {status === 'loading' ? (
-            'Hệ thống đang kiểm tra mã xác minh từ liên kết của bạn. Vui lòng chờ trong giây lát…'
-          ) : status === 'success' ? (
-            'Địa chỉ email STU của bạn đã được xác minh hợp lệ. Hệ thống đang tự động chuyển hướng…'
-          ) : (
-            errorMessage
-          )}
+          {status === 'loading'
+            ? 'Hệ thống đang kiểm tra mã xác minh từ liên kết của bạn. Vui lòng chờ trong giây lát…'
+            : status === 'success'
+              ? 'Địa chỉ email STU của bạn đã được xác minh hợp lệ. Hệ thống đang tự động chuyển hướng…'
+              : errorMessage}
         </p>
 
         {status === 'success' && (

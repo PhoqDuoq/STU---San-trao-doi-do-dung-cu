@@ -1,6 +1,8 @@
 package com.stu.marketplace.billing.controller;
 
 import com.stu.marketplace.common.dto.ApiResponse;
+import com.stu.marketplace.common.exception.AppException;
+import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.billing.dto.PaymentCallbackRequest;
 import com.stu.marketplace.billing.dto.PaymentTransactionResponse;
 import com.stu.marketplace.billing.dto.ProcessPaymentRequest;
@@ -10,8 +12,10 @@ import com.stu.marketplace.billing.service.VnPayService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +28,9 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final VnPayService vnPayService;
 
+    @Value("${stu.security.internal-service-key}")
+    private String internalServiceKey;
+
     @PostMapping("/api/v1/billing/vnpay/create")
     public ResponseEntity<ApiResponse<Map<String, Object>>> createVnPayPayment(
             @RequestBody Map<String, Object> body,
@@ -31,13 +38,12 @@ public class PaymentController {
             @AuthenticationPrincipal UserPrincipal user
     ) {
         Long listingId = Long.valueOf(String.valueOf(body.get("listingId")));
-        Long amount = body.get("amount") != null ? Long.valueOf(String.valueOf(body.get("amount"))) : 10000L;
         String returnUrl = body.get("returnUrl") != null ? String.valueOf(body.get("returnUrl")) : null;
         String clientIp = request.getHeader("X-Forwarded-For");
         if (clientIp == null || clientIp.isBlank()) {
             clientIp = request.getRemoteAddr();
         }
-        Map<String, Object> result = vnPayService.createPaymentUrl(listingId, amount, returnUrl, clientIp, user);
+        Map<String, Object> result = vnPayService.createPaymentUrl(listingId, returnUrl, clientIp, user);
         return ResponseEntity.ok(ApiResponse.success("VNPay payment URL created", result));
     }
 
@@ -47,6 +53,16 @@ public class PaymentController {
     ) {
         Map<String, Object> result = vnPayService.verifyReturn(params);
         return ResponseEntity.ok(ApiResponse.success("VNPay return verified", result));
+    }
+
+    /** Chỉ listing-service gọi, bằng X-Internal-Service-Key (gateway đã gỡ header này của người ngoài). */
+    @GetMapping("/api/v1/billing/internal/listings/{listingId}/fee-paid")
+    public ResponseEntity<ApiResponse<Boolean>> isListingFeePaid(
+            @PathVariable Long listingId,
+            @RequestHeader(value = "X-Internal-Service-Key", required = false) String key
+    ) {
+        if (!StringUtils.hasText(key) || !key.equals(internalServiceKey)) throw new AppException(ErrorCode.UNAUTHORIZED);
+        return ResponseEntity.ok(ApiResponse.success("Listing fee status", vnPayService.isListingFeePaid(listingId)));
     }
 
     @PostMapping({"/api/v1/billing/invoices/{id}/pay", "/api/v1/invoices/{id}/pay"})

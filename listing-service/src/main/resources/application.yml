@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: listing-service
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
   datasource:
     # Dedicated database: stu_listing_db on WampServer MySQL (Port 3306)
     # Architectural Invariant: Strict database isolation. No cross-database FKs or joins.
@@ -36,8 +40,18 @@ serper:
   api-key: ${SERPER_API_KEY:}
 
 stu:
+  media:
+    # Thư mục lưu video tin đăng; DB chỉ lưu đường dẫn /api/v1/listings/media/<uuid>.<ext>
+    dir: ${LISTING_MEDIA_DIR:uploads/listing-media}
   security:
-    internal-service-key: ${INTERNAL_SERVICE_KEY:stu-marketplace-internal-secret-key-2026}
+    internal-service-key: ${INTERNAL_SERVICE_KEY}
+  moderation:
+    # Tin vào hàng chờ duyệt thì kiểm từ khoá cấm ở đây; không trả lời trong 3 giây thì vẫn cho vào hàng chờ.
+    keyword-check-url: ${MODERATION_KEYWORD_CHECK_URL:http://localhost:8085/api/v1/moderation/keywords/check}
+
+billing:
+  service:
+    url: ${BILLING_SERVICE_URL:http://localhost:8086}
 
 management:
   endpoints:
