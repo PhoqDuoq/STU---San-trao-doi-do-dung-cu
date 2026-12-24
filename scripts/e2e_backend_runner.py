@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 GATEWAY_BASE = "http://localhost:8080"
 SERVICES = {
@@ -247,11 +247,17 @@ def run_e2e_suite():
                 lambda b: b.get("success") is True and b["data"]["accessToken"] is not None)
     context["buyer_token"] = res["body"]["data"]["accessToken"]
 
-    # A5: Login Moderator
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {
-        "emailOrStudentCode": "moderator@stu.test",
-        "password": "Moderator123!"
-    })
+    # A5: Admin (seed sẵn) tạo moderator riêng cho lần chạy này rồi moderator đăng nhập
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {"emailOrStudentCode": "admin@stu.test", "password": "Admin123!"})
+    record_test("Journey A", "A5a", "Admin Login", "POST", "/api/v1/auth/login", 200, res)
+    context["admin_token"] = res["body"]["data"]["accessToken"]
+    mod_email = f"e2e_mod_{suffix}@stu.test"
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/users/admin/moderators", {
+        "fullName": f"E2E Moderator {suffix}", "email": mod_email, "password": password, "phone": "0911111111",
+        "birthDate": "1995-01-01", "citizenId": f"{random.randint(0, 10**12 - 1):012d}", "permanentAddress": "180 Cao Lo, Quan 8",
+    }, token=context["admin_token"])
+    record_test("Journey A", "A5b", "Admin Creates Moderator", "POST", "/api/v1/users/admin/moderators", 201, res)
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {"emailOrStudentCode": mod_email, "password": password})
     record_test("Journey A", "A5", "Moderator Login", "POST", "/api/v1/auth/login", 200, res,
                 lambda b: b.get("success") is True and "MODERATOR" in str(b["data"]["user"]["roles"]))
     context["mod_token"] = res["body"]["data"]["accessToken"]
@@ -261,24 +267,14 @@ def run_e2e_suite():
     record_test("Journey A", "A6", "Get Current User Profile (/users/me)", "GET", "/api/v1/users/me", 200, res,
                 lambda b: b.get("data", {}).get("email") == seller_email)
 
-    # A7: Submit Student Verification
+    # A7: Đăng ký qua email trường đã xác minh luôn, nộp thẻ sinh viên phải bị từ chối
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/students/verify", {
         "method": "MANUAL_REVIEW",
         "evidenceReference": f"https://cdn.stu.edu.vn/cards/student_{suffix}.jpg",
         "studentCode": seller_code
     }, token=context["seller_token"])
-    record_test("Journey A", "A7", "Submit Student Card Verification", "POST", "/api/v1/students/verify", 201, res,
-                lambda b: b.get("data", {}).get("status") == "PENDING")
-    context["verification_id"] = res["body"]["data"]["id"]
-
-    # A8: Moderator Approves Verification
-    res = make_request("PATCH", f"{GATEWAY_BASE}/api/v1/students/verifications/{context['verification_id']}/review", {
-        "status": "APPROVED",
-        "note": "Verified valid STU student card from IT faculty"
-    }, token=context["mod_token"])
-    record_test("Journey A", "A8", "Moderator Approves Student Verification", "PATCH",
-                f"/api/v1/students/verifications/{context['verification_id']}/review", 200, res,
-                lambda b: b.get("data", {}).get("status") == "APPROVED")
+    record_test("Journey A", "A7", "Email Signup Already Verified (card submission rejected)", "POST",
+                "/api/v1/students/verify", 409, res, lambda b: b.get("code") == 1010)
 
     # -------------------------------------------------------------------------
     # Journey B: Listing Creation, Moderation Approval & Public Catalog
@@ -430,7 +426,7 @@ def run_e2e_suite():
         "agreedPrice": 45000.00,
         "transactionType": "BUY_SELL",
         "meetingLocation": "STU Canteen khu A",
-        "meetingTime": "2026-11-20T10:00:00",
+        "meetingTime": (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%dT10:00:00"),
         "note": "Gap trao doi truc tiep tai truong"
     }, token=context["buyer_token"])
     record_test("Journey E", "E2", "Buyer Proposes Campus Transaction", "POST", "/api/v1/transactions", 201, res,
@@ -446,7 +442,7 @@ def run_e2e_suite():
     # E4: Schedule Campus Meetup (Transitions to CONFIRMED)
     res = make_request("PATCH", f"{GATEWAY_BASE}/api/v1/transactions/{context['tx_id']}/meetup", {
         "meetingLocation": "Sanh toa nha A - Truong DH Cong nghe Sai Gon (STU)",
-        "meetingTime": "2026-11-20T14:30:00",
+        "meetingTime": (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%dT14:30:00"),
         "note": "Hen gap dung gio o sanh A"
     }, token=context["seller_token"])
     record_test("Journey E", "E4", "Schedule Campus Meetup (Status -> CONFIRMED)", "PATCH",
@@ -648,10 +644,16 @@ def run_e2e_suite():
     record_test("Security", "S7", "JWT: Malformed/Forged Token Rejected as Unauthorized", "GET",
                 "/api/v1/users/me", 401, res)
 
-    # S8: SEC-04 Locked/Suspended Account
+    # S8: SEC-04 Locked/Suspended Account (tạo sinh viên mới rồi admin khoá)
+    locked_code = f"E2EL{suffix.upper()}"
+    seed_students(f"{locked_code}:Le Van Locked {suffix}")
+    locked_email = f"{locked_code.lower()}@student.stu.edu.vn"
+    res = register_student(locked_email, password)
+    make_request("PATCH", f"{GATEWAY_BASE}/api/v1/users/admin/{res['body']['data']['user']['id']}/status?active=false&reason=E2E",
+                 token=context["admin_token"])
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {
-        "emailOrStudentCode": "suspended_test@stu.edu.vn",
-        "password": "Password123!"
+        "emailOrStudentCode": locked_email,
+        "password": password
     })
     record_test("Security", "S8", "SEC-04: Suspended Account Blocked from Login", "POST",
                 "/api/v1/auth/login", 403, res,
