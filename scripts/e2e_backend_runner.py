@@ -76,9 +76,9 @@ def create_submitted_listing(data, token):
         return res
     secret = os.environ.get("VNPAY_HASH_SECRET")
     if not secret:
-        config = os.path.join(os.path.dirname(__file__), "..", "billing-service", "src", "main", "resources", "application.yml")
-        with open(config, encoding="utf-8") as fh:
-            secret = re.search(r"VNPAY_HASH_SECRET:(\w+)", fh.read()).group(1)
+        env_path = os.path.join(os.path.dirname(__file__), "..", ".env")
+        with open(env_path, encoding="utf-8-sig") as fh:
+            secret = re.search(r"^VNPAY_HASH_SECRET=(\S+)", fh.read(), re.M).group(1)
     query = urllib.parse.urlencode(sorted({
         "vnp_Amount": res["body"]["data"]["amount"] * 100,
         "vnp_ResponseCode": "00",

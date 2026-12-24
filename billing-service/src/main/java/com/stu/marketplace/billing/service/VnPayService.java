@@ -40,10 +40,10 @@ public class VnPayService {
     private final FeePackageRepository feePackageRepository;
     private final ObjectMapper objectMapper;
 
-    @Value("${vnpay.tmn-code:E4QMBHZV}")
+    @Value("${vnpay.tmn-code}")
     private String tmnCode;
 
-    @Value("${vnpay.hash-secret:GHGOHKZVSPSUZTGWUQAZSLVNMHPONLZI}")
+    @Value("${vnpay.hash-secret}")
     private String hashSecret;
 
     @Value("${vnpay.url:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}")
