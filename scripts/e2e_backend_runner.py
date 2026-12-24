@@ -5,6 +5,8 @@ Covers Journeys A-G and Architectural/Security Invariants S1-S8.
 Uses only the Python standard library.
 """
 
+import base64
+import glob
 import hashlib
 import hmac
 import json
@@ -12,12 +14,13 @@ import os
 import random
 import re
 import string
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 GATEWAY_BASE = "http://localhost:8080"
 SERVICES = {
@@ -65,6 +68,49 @@ def make_request(method, url, data=None, token=None):
         elapsed_ms = int((time.time() - start) * 1000)
         return {"status": 0, "body": None, "elapsed_ms": elapsed_ms, "error": str(e)}
 
+def read_env(name, default=None):
+    """Biến môi trường, nếu không có thì đọc từ .env ở thư mục gốc."""
+    if os.environ.get(name):
+        return os.environ[name]
+    with open(os.path.join(os.path.dirname(__file__), "..", ".env"), encoding="utf-8-sig") as fh:
+        found = re.search(rf"^{name}=(\S+)", fh.read(), re.M)
+    if found:
+        return found.group(1)
+    if default is None:
+        raise SystemExit(f"Thiếu {name} trong biến môi trường hoặc .env")
+    return default
+
+def seed_students(*entries):
+    """Thêm MSSV mới vào student_directory (đăng ký chỉ nhận email có trong danh bạ) qua scripts/E2eStudentSeed.java."""
+    jars = glob.glob(os.path.expanduser("~/.m2/repository/com/mysql/mysql-connector-j/*/mysql-connector-j-*.jar"))
+    if not jars:
+        raise SystemExit("Không tìm thấy mysql-connector-j trong ~/.m2; chạy mvn package trước.")
+    url = read_env("DB_IDENTITY_URL", "jdbc:mysql://localhost:3306/stu_identity_db?useSSL=false&allowPublicKeyRetrieval=true")
+    subprocess.run(["java", "-cp", jars[-1], os.path.join(os.path.dirname(__file__), "E2eStudentSeed.java"), url,
+                    read_env("DB_USERNAME", "root"), read_env("DB_PASSWORD", ""), *entries], check=True)
+
+def b64url(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+def signup_token(email):
+    """Token đăng ký giống liên kết trong email xác minh (purpose=SIGNUP), ký bằng JWT_SECRET."""
+    now = int(time.time())
+    head = b64url(json.dumps({"alg": "HS256"}).encode())
+    body = b64url(json.dumps({"email": email, "purpose": "SIGNUP", "iat": now, "exp": now + 900}).encode())
+    sig = hmac.new(read_env("JWT_SECRET").encode(), f"{head}.{body}".encode(), hashlib.sha256).digest()
+    return f"{head}.{body}.{b64url(sig)}"
+
+def register_student(email, password):
+    """Đăng ký qua /signup/complete, bỏ bước mở email bằng token tự ký."""
+    return make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/signup/complete", {
+        "token": signup_token(email),
+        "phone": "0912345678",
+        "password": password,
+        "birthDate": "2004-01-01",
+        "citizenId": "079204000001",
+        "permanentAddress": "180 Cao Lo, Quan 8",
+    })
+
 def create_submitted_listing(data, token):
     """Create a draft, pay its fee with a self-signed VNPAY sandbox result, then submit it for review."""
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/listings", data, token=token)
@@ -74,11 +120,7 @@ def create_submitted_listing(data, token):
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/billing/vnpay/create", {"listingId": listing_id}, token=token)
     if res["status"] != 200:
         return res
-    secret = os.environ.get("VNPAY_HASH_SECRET")
-    if not secret:
-        config = os.path.join(os.path.dirname(__file__), "..", "billing-service", "src", "main", "resources", "application.yml")
-        with open(config, encoding="utf-8") as fh:
-            secret = re.search(r"VNPAY_HASH_SECRET:(\w+)", fh.read()).group(1)
+    secret = read_env("VNPAY_HASH_SECRET")
     query = urllib.parse.urlencode(sorted({
         "vnp_Amount": res["body"]["data"]["amount"] * 100,
         "vnp_ResponseCode": "00",
@@ -160,8 +202,10 @@ def run_e2e_suite():
 
     # Generate unique test user credentials
     suffix = rand_str(6)
-    seller_email = f"seller_{suffix}@stu.edu.vn"
-    buyer_email = f"buyer_{suffix}@stu.edu.vn"
+    seller_code, buyer_code = f"E2ES{suffix.upper()}", f"E2EB{suffix.upper()}"
+    seed_students(f"{seller_code}:Nguyen Van Seller {suffix}", f"{buyer_code}:Tran Thi Buyer {suffix}")
+    seller_email = f"{seller_code.lower()}@student.stu.edu.vn"
+    buyer_email = f"{buyer_code.lower()}@student.stu.edu.vn"
     password = "Password123!"
 
     context = {}
@@ -172,27 +216,15 @@ def run_e2e_suite():
     print("\n--- JOURNEY A: Student Registration, Login & Verification ---")
     
     # A1: Register Seller
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/register", {
-        "email": seller_email,
-        "password": password,
-        "fullName": f"Nguyen Van Seller {suffix}",
-        "studentCode": f"DH{suffix.upper()}",
-        "phone": "0912345678"
-    })
-    record_test("Journey A", "A1", "Register Seller Account", "POST", "/api/v1/auth/register", (200, 201), res,
+    res = register_student(seller_email, password)
+    record_test("Journey A", "A1", "Register Seller Account", "POST", "/api/v1/auth/signup/complete", (200, 201), res,
                 lambda b: b.get("success") is True and "accessToken" in b.get("data", {}))
     context["seller_token"] = res["body"]["data"]["accessToken"]
     context["seller_id"] = res["body"]["data"]["user"]["id"]
 
     # A2: Register Buyer
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/register", {
-        "email": buyer_email,
-        "password": password,
-        "fullName": f"Tran Thi Buyer {suffix}",
-        "studentCode": f"SV{suffix.upper()}",
-        "phone": "0987654321"
-    })
-    record_test("Journey A", "A2", "Register Buyer Account", "POST", "/api/v1/auth/register", (200, 201), res,
+    res = register_student(buyer_email, password)
+    record_test("Journey A", "A2", "Register Buyer Account", "POST", "/api/v1/auth/signup/complete", (200, 201), res,
                 lambda b: b.get("success") is True and "accessToken" in b.get("data", {}))
     context["buyer_token"] = res["body"]["data"]["accessToken"]
     context["buyer_id"] = res["body"]["data"]["user"]["id"]
@@ -215,11 +247,17 @@ def run_e2e_suite():
                 lambda b: b.get("success") is True and b["data"]["accessToken"] is not None)
     context["buyer_token"] = res["body"]["data"]["accessToken"]
 
-    # A5: Login Moderator
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {
-        "emailOrStudentCode": "moderator_e2e@stu.edu.vn",
-        "password": "Password123!"
-    })
+    # A5: Admin (seed sẵn) tạo moderator riêng cho lần chạy này rồi moderator đăng nhập
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {"emailOrStudentCode": "admin@stu.test", "password": "Admin123!"})
+    record_test("Journey A", "A5a", "Admin Login", "POST", "/api/v1/auth/login", 200, res)
+    context["admin_token"] = res["body"]["data"]["accessToken"]
+    mod_email = f"e2e_mod_{suffix}@stu.test"
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/users/admin/moderators", {
+        "fullName": f"E2E Moderator {suffix}", "email": mod_email, "password": password, "phone": "0911111111",
+        "birthDate": "1995-01-01", "citizenId": f"{random.randint(0, 10**12 - 1):012d}", "permanentAddress": "180 Cao Lo, Quan 8",
+    }, token=context["admin_token"])
+    record_test("Journey A", "A5b", "Admin Creates Moderator", "POST", "/api/v1/users/admin/moderators", 201, res)
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {"emailOrStudentCode": mod_email, "password": password})
     record_test("Journey A", "A5", "Moderator Login", "POST", "/api/v1/auth/login", 200, res,
                 lambda b: b.get("success") is True and "MODERATOR" in str(b["data"]["user"]["roles"]))
     context["mod_token"] = res["body"]["data"]["accessToken"]
@@ -229,24 +267,14 @@ def run_e2e_suite():
     record_test("Journey A", "A6", "Get Current User Profile (/users/me)", "GET", "/api/v1/users/me", 200, res,
                 lambda b: b.get("data", {}).get("email") == seller_email)
 
-    # A7: Submit Student Verification
+    # A7: Đăng ký qua email trường đã xác minh luôn, nộp thẻ sinh viên phải bị từ chối
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/students/verify", {
         "method": "MANUAL_REVIEW",
         "evidenceReference": f"https://cdn.stu.edu.vn/cards/student_{suffix}.jpg",
-        "studentCode": f"DH{suffix.upper()}"
+        "studentCode": seller_code
     }, token=context["seller_token"])
-    record_test("Journey A", "A7", "Submit Student Card Verification", "POST", "/api/v1/students/verify", 201, res,
-                lambda b: b.get("data", {}).get("status") == "PENDING")
-    context["verification_id"] = res["body"]["data"]["id"]
-
-    # A8: Moderator Approves Verification
-    res = make_request("PATCH", f"{GATEWAY_BASE}/api/v1/students/verifications/{context['verification_id']}/review", {
-        "status": "APPROVED",
-        "note": "Verified valid STU student card from IT faculty"
-    }, token=context["mod_token"])
-    record_test("Journey A", "A8", "Moderator Approves Student Verification", "PATCH",
-                f"/api/v1/students/verifications/{context['verification_id']}/review", 200, res,
-                lambda b: b.get("data", {}).get("status") == "APPROVED")
+    record_test("Journey A", "A7", "Email Signup Already Verified (card submission rejected)", "POST",
+                "/api/v1/students/verify", 409, res, lambda b: b.get("code") == 1010)
 
     # -------------------------------------------------------------------------
     # Journey B: Listing Creation, Moderation Approval & Public Catalog
@@ -398,7 +426,7 @@ def run_e2e_suite():
         "agreedPrice": 45000.00,
         "transactionType": "BUY_SELL",
         "meetingLocation": "STU Canteen khu A",
-        "meetingTime": "2026-11-20T10:00:00",
+        "meetingTime": (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%dT10:00:00"),
         "note": "Gap trao doi truc tiep tai truong"
     }, token=context["buyer_token"])
     record_test("Journey E", "E2", "Buyer Proposes Campus Transaction", "POST", "/api/v1/transactions", 201, res,
@@ -414,7 +442,7 @@ def run_e2e_suite():
     # E4: Schedule Campus Meetup (Transitions to CONFIRMED)
     res = make_request("PATCH", f"{GATEWAY_BASE}/api/v1/transactions/{context['tx_id']}/meetup", {
         "meetingLocation": "Sanh toa nha A - Truong DH Cong nghe Sai Gon (STU)",
-        "meetingTime": "2026-11-20T14:30:00",
+        "meetingTime": (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%dT14:30:00"),
         "note": "Hen gap dung gio o sanh A"
     }, token=context["seller_token"])
     record_test("Journey E", "E4", "Schedule Campus Meetup (Status -> CONFIRMED)", "PATCH",
@@ -616,10 +644,16 @@ def run_e2e_suite():
     record_test("Security", "S7", "JWT: Malformed/Forged Token Rejected as Unauthorized", "GET",
                 "/api/v1/users/me", 401, res)
 
-    # S8: SEC-04 Locked/Suspended Account
+    # S8: SEC-04 Locked/Suspended Account (tạo sinh viên mới rồi admin khoá)
+    locked_code = f"E2EL{suffix.upper()}"
+    seed_students(f"{locked_code}:Le Van Locked {suffix}")
+    locked_email = f"{locked_code.lower()}@student.stu.edu.vn"
+    res = register_student(locked_email, password)
+    make_request("PATCH", f"{GATEWAY_BASE}/api/v1/users/admin/{res['body']['data']['user']['id']}/status?active=false&reason=E2E",
+                 token=context["admin_token"])
     res = make_request("POST", f"{GATEWAY_BASE}/api/v1/auth/login", {
-        "emailOrStudentCode": "suspended_test@stu.edu.vn",
-        "password": "Password123!"
+        "emailOrStudentCode": locked_email,
+        "password": password
     })
     record_test("Security", "S8", "SEC-04: Suspended Account Blocked from Login", "POST",
                 "/api/v1/auth/login", 403, res,

@@ -137,7 +137,7 @@ Nhờ đó tôi vừa tận dụng được tốc độ của AI, vừa hiểu �
 - MySQL 8+ (WampServer, cổng `3306`)
 
 ### Bước 1: Tạo tệp cấu hình môi trường
-Sao chép `.env.example` thành `.env` tại thư mục gốc và cập nhật thông tin DB, JWT, SMTP Gmail (`MAIL_USERNAME`, `MAIL_PASSWORD`) nếu cần gửi email xác minh / đặt lại mật khẩu:
+Sao chép `.env.example` thành `.env` tại thư mục gốc và điền thông tin DB, SMTP Gmail (`MAIL_USERNAME`, `MAIL_PASSWORD`) nếu cần gửi email xác minh / đặt lại mật khẩu. Các khoá `JWT_SECRET`, `INTERNAL_SERVICE_KEY` và `VNPAY_TMN_CODE`/`VNPAY_HASH_SECRET` là bắt buộc, không có giá trị mặc định (thiếu thì service không khởi động); xem hướng dẫn tạo ngay trong `.env.example`:
 
 ```powershell
 Copy-Item .env.example .env

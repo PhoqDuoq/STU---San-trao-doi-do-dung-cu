@@ -30,6 +30,17 @@ application-local.yml
 application-secret.yml
 **/application-secret.yml
 
+# Khoá bí mật, chứng chỉ, file đăng nhập dịch vụ
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*credentials*.json
+*service-account*.json
+.claude/settings.local.json
+
 # IDEs and Editors
 .idea/
 *.iml
@@ -72,7 +83,9 @@ playwright-report/
 ~$*
 .agents/
 hinh anh/
-docs/evidence/
+demo/
+docs/*
+!docs/database/
 
 # Video tin đăng do listing-service lưu
 uploads/
