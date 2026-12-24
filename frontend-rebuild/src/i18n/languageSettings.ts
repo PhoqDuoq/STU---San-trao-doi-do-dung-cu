@@ -1,3 +1,4 @@
+// Danh sách ngôn ngữ và việc admin bật/tắt từng ngôn ngữ.
 import { useEffect, useState } from 'react';
 
 export type ManagedLanguageCode = 'vi' | 'en' | 'ja' | 'ko' | 'zh' | 'fr';

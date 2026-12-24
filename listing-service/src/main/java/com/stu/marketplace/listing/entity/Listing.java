@@ -55,6 +55,10 @@ public class Listing {
     @Column(name = "sold_at")
     private LocalDateTime soldAt;
 
+    /** Hết hạn đẩy tin (gói trả phí qua billing); null hoặc đã qua là tin thường. */
+    @Column(name = "boosted_until")
+    private LocalDateTime boostedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -86,10 +90,5 @@ public class Listing {
     public void addImage(ListingImage image) {
         images.add(image);
         image.setListing(this);
-    }
-
-    public void removeImage(ListingImage image) {
-        images.remove(image);
-        image.setListing(null);
     }
 }

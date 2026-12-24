@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Kiểm tra chữ ký, hạn dùng của JWT do identity-service cấp và đọc thông tin người dùng trong đó. */
 @Slf4j
 @Component
 public class JwtTokenValidator {

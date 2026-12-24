@@ -6,6 +6,7 @@ import com.stu.marketplace.common.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -14,6 +15,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,11 +25,16 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleAppException(AppException ex) {
         log.warn("AppException: {} - {}", ex.getErrorCode().getCode(), ex.getMessage());
-        return ResponseEntity
-                .status(ex.getErrorCode().getHttpStatus())
-                .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage()));
+        ApiResponse<Map<String, String>> body = ApiResponse.error(ex.getErrorCode(), ex.getMessage());
+        if (ex instanceof FieldException field) body.setData(Map.of(field.getField(), ex.getMessage()));
+        return ResponseEntity.status(ex.getErrorCode().getHttpStatus()).body(body);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        return handleAppException(new FieldException("avatar", "Ảnh vượt quá 2MB."));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -47,6 +54,11 @@ public class GlobalExceptionHandler {
                 .build();
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error(ErrorCode.BAD_REQUEST, "Dữ liệu gửi lên không đúng định dạng."));
     }
 
     @ExceptionHandler(BadCredentialsException.class)

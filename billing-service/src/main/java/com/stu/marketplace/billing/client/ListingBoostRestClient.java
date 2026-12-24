@@ -9,13 +9,14 @@ import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
+/** Gọi listing-service để đẩy tin sau khi người bán trả phí. */
 @Slf4j
 @Component
 public class ListingBoostRestClient implements ListingBoostClient {
 
     private final RestClient restClient;
 
-    @Value("${stu.security.internal-service-key:stu-marketplace-internal-secret-key-2026}")
+    @Value("${stu.security.internal-service-key}")
     private String internalServiceKey;
 
     public ListingBoostRestClient(@Value("${listing.service.url:http://localhost:8082}") String listingServiceUrl) {

@@ -1,0 +1,101 @@
+/* Trang tài khoản theo demo/Login: ảnh khuôn viên toàn màn hình + thẻ kính mờ ở giữa.
+   Ghi đè màu vàng cũ của register.css bằng bảng màu logo (xanh #2b5fb4, cam #e75031). */
+.auth-page {
+  --a-brand: #2b5fb4; --a-brand-2: #5b8def; --a-hover: #234f99; --a-deep: #1f3f76;
+  --a-ink: #1d2430; --a-muted: #5b6573; --a-danger: #c8341a; --a-line: rgba(29,36,48,.12);
+  --a-ring: 0 0 0 4px rgba(43,95,180,.18);
+  min-height: 100dvh; display: grid; place-items: center; padding: 28px 16px; color: var(--a-ink);
+}
+.auth-photo { position: fixed; inset: 0; z-index: 0; background: #e8edf5; }
+.auth-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; filter: brightness(1.08) saturate(1.05); opacity: 0; transition: opacity .7s ease; }
+.auth-photo img.on { opacity: 1; }
+.auth-photo::after { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.18); }
+
+.auth-card { position: relative; z-index: 1; width: 100%; max-width: 460px; padding: 26px 36px 20px; border-radius: 22px;
+  background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.8); box-shadow: 0 24px 60px rgba(10,25,55,.18);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+.auth-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.auth-brand img { height: 40px; width: auto; display: block; }
+.auth-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px 0 8px; border-radius: 999px; color: var(--a-muted); font-size: 13.5px; font-weight: 600; }
+.auth-back:hover { background: rgba(255,255,255,.65); color: var(--a-brand); }
+.auth-body { padding: 26px 0 22px; }
+.auth-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; text-align: center; font-size: 13px; color: var(--a-muted); }
+.auth-legal > span { width: 100%; }
+.auth-legal nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.auth-legal a { min-height: 24px; }
+.auth-legal a:hover { color: var(--a-brand); }
+
+/* Bỏ khung riêng của từng trang cũ: thẻ kính đã là khung */
+.auth-body :is(.login-panel, .register-container, .register-card, .container) { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; text-align: left; }
+
+/* Tiêu đề căn trái, không phụ đề */
+.auth-body h1 { font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; color: var(--a-ink); margin: 0; }
+.auth-stack { display: grid; gap: 18px; }
+
+/* Ô nhập */
+.auth-body .input-group label, .auth-label-row label { font-size: 14px; font-weight: 600; color: var(--a-ink); }
+.auth-label-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.auth-body .input-control-wrap .input-icon { color: var(--a-brand); }
+.auth-body .input-control-wrap input { min-height: 50px; padding-left: 44px; border-radius: 14px; font-size: 15px; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 1px 2px rgba(16,24,40,.05); }
+.auth-body .input-control-wrap input:hover { background: rgba(255,255,255,.85); border-color: rgba(29,36,48,.2); }
+.auth-body .input-control-wrap input:focus { outline: none; background: #fff; border-color: var(--a-brand); box-shadow: var(--a-ring); }
+.auth-body .input-control-wrap:focus-within .input-icon { color: var(--a-brand); }
+.auth-body .input-control-wrap input[aria-invalid="true"] { border-color: var(--a-danger); background: #fff; }
+.auth-body .input-control-wrap input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px rgba(200,52,26,.14); }
+.auth-body .input-control-wrap:has(.password-toggle-btn) input { padding-right: 52px; }
+.auth-body .password-toggle-btn { right: 3px; width: 44px; height: 44px; justify-content: center; border-radius: 10px; }
+.auth-body .field-error-msg, .auth-body .field-error { font-size: 13px; color: var(--a-danger); }
+.auth-body .req { color: var(--a-danger); }
+
+/* Nút */
+.auth-body .register-submit-btn, .auth-body .button.primary { width: 100%; min-height: 50px; border: 0; border-radius: 14px; color: #fff; font-size: 15px; font-weight: 700;
+  background: linear-gradient(135deg, var(--a-brand), var(--a-brand-2)); box-shadow: 0 8px 22px rgba(43,95,180,.32); }
+.auth-body .register-submit-btn:hover:not(:disabled), .auth-body .button.primary:hover:not(:disabled) { background: linear-gradient(135deg, var(--a-hover), var(--a-brand)); color: #fff; transform: none; box-shadow: 0 8px 22px rgba(43,95,180,.32); }
+.auth-body .button:not(.primary) { min-height: 50px; border-radius: 14px; background: rgba(255,255,255,.65); border-color: rgba(255,255,255,.75); }
+.auth-body button[aria-busy="true"]::before { content: ""; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: auth-spin .7s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+.auth-link, .auth-body .auth-switch a { color: var(--a-brand); font-weight: 600; font-size: 14px; text-underline-offset: 3px; }
+.auth-link:hover, .auth-body .auth-switch a:hover { color: var(--a-hover); text-decoration: underline; }
+.auth-switch { text-align: center; justify-content: center; font-size: 14px; color: var(--a-muted); }
+.auth-alert { padding: 12px 14px; border-radius: 12px; font-size: 14px; background: #fdece7; color: #9c2c14; border: 1px solid #f6c9bd; }
+.auth-alert.ok { background: #e7f4ec; color: #2f7a48; border-color: #bfe2cb; }
+/* Tự ngừng hoạt động: xám, khác màu đỏ của khoá vì vi phạm. */
+.auth-alert.deactivated { display: flex; gap: 10px; align-items: flex-start; background: #f1f3f5; color: #3d4650; border-color: #d8dde2; }
+.auth-alert.deactivated svg { margin-top: 2px; color: #59636e; }
+
+/* Google, màn kiểm tra email, hồ sơ chỉ đọc, thanh độ mạnh mật khẩu */
+.auth-or { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--a-muted); }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--a-line); }
+.auth-google { display: flex; justify-content: center; min-height: 44px; }
+.auth-center { text-align: center; justify-items: center; }
+.auth-badge { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: #e7f4ec; color: #2f7a48; }
+.auth-muted { color: var(--a-muted); font-size: 14.5px; }
+.auth-center .button { width: 100%; }
+.auth-verified { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 10px 14px; border-radius: 12px; background: #e7f4ec; color: #2f7a48; font-size: 13.5px; }
+.auth-verified b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-body .auth-locked input { background: rgba(246,248,251,.85); border-style: dashed; border-color: var(--a-line); font-weight: 600; cursor: default; }
+.auth-meter { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px; align-items: center; }
+.auth-meter span { height: 4px; border-radius: 2px; background: var(--a-line); }
+.auth-meter small { font-size: 12px; color: var(--a-muted); min-width: 90px; text-align: right; }
+.auth-meter[data-level="1"] span:nth-child(1) { background: var(--a-danger); }
+.auth-meter[data-level="2"] span:nth-child(-n+2) { background: #f0a020; }
+.auth-meter[data-level="3"] span:nth-of-type(-n+3) { background: #2f7a48; }
+.auth-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.auth-check input { width: 18px; height: 18px; min-height: 18px; margin: 2px 0 0; accent-color: var(--a-brand); flex-shrink: 0; }
+
+/* Các ô hiện lần lượt từ dưới lên khi đổi trang */
+.auth-body :is(.auth-stack, .register-form, fieldset) > * { animation: auth-rise .45s ease-out both; }
+.auth-body :is(.auth-stack, .register-form, fieldset) > :nth-child(2) { animation-delay: .05s; }
+.auth-body :is(.auth-stack, .register-form, fieldset) > :nth-child(3) { animation-delay: .1s; }
+.auth-body :is(.auth-stack, .register-form, fieldset) > :nth-child(4) { animation-delay: .15s; }
+.auth-body :is(.auth-stack, .register-form, fieldset) > :nth-child(5) { animation-delay: .2s; }
+.auth-body :is(.auth-stack, .register-form, fieldset) > :nth-child(n+6) { animation-delay: .25s; }
+@keyframes auth-rise { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 760px) {
+  .auth-page { padding: 12px; }
+  .auth-card { padding: 18px 20px 16px; border-radius: 20px; border-color: rgba(255,255,255,.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-photo img, .auth-body * { transition: none !important; animation: none !important; }
+}

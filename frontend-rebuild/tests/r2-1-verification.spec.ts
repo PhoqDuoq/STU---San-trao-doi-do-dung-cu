@@ -24,8 +24,8 @@ test('VERIFIED_FIXTURE same-session save/remove synchronizes card, detail and fa
   await page.goto('/listings'); const save = page.getByRole('button', { name: `Lưu ${listing.title}`, exact: true }); await expect(save).toBeEnabled(); await save.click();
   await expect(page.getByRole('button', { name: `Bỏ lưu ${listing.title}` })).toHaveAttribute('aria-pressed', 'true');
   await page.getByText(listing.title, { exact: true }).click(); await expect(page.getByRole('button', { name: `Bỏ lưu ${listing.title}` })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: 'Tin đã lưu', exact: true }).first().click(); await expect(page.getByTestId('product-card')).toHaveCount(1); await page.getByRole('button', { name: `Bỏ lưu ${listing.title}` }).click();
-  await expect(page.getByText('Bạn chưa lưu tin nào')).toBeVisible(); await page.getByRole('link', { name: 'Khám phá đồ dùng', exact: true }).click();
+  await page.getByRole('link', { name: 'Tin đã lưu', exact: true }).first().click(); await expect(page.getByRole('article')).toHaveCount(1); await page.getByRole('button', { name: `Bỏ lưu ${listing.title}` }).click();
+  await expect(page.getByText('Bạn chưa lưu tin đăng nào')).toBeVisible(); await page.getByRole('link', { name: 'Bắt đầu tìm kiếm', exact: true }).click();
   await expect(page.getByRole('button', { name: `Lưu ${listing.title}`, exact: true })).toHaveAttribute('aria-pressed', 'false'); expect(writes).toEqual(['POST', 'DELETE']);
 });
 test('VERIFIED_FIXTURE account B discards a delayed favorite check from account A', async ({ page }) => {
@@ -43,7 +43,7 @@ for (const scenario of ['hidden', 'deleted', 'not-public']) test(`VERIFIED_FIXTU
   await page.route('**/api/v1/favorites/my-favorites?**', route => route.fulfill({ json: envelope(paged([{ id: 1, userId: 1, listingId: 99, createdAt: '2026-11-16' }])) }));
   await page.route('**/api/v1/listings/99', route => route.fulfill({ status: 404, json: { success: false, message: 'Listing not found' } }));
   await page.route('**/api/v1/favorites/check/99', route => route.fulfill({ json: envelope({ favorited: true }) }));
-  await page.goto('/favorites'); await expect(page.getByText('Tin #99 chưa xem được')).toBeVisible(); await expect(page.getByRole('button', { name: 'Bỏ lưu tin #99' })).toBeEnabled(); await expect(page.getByText('Tải lại thông tin')).toBeVisible();
+  await page.goto('/favorites'); await expect(page.getByText('Tin #99 không còn hiển thị')).toBeVisible(); await expect(page.getByRole('button', { name: 'Bỏ lưu tin #99' })).toBeEnabled(); await expect(page.getByRole('button', { name: 'Tải lại', exact: true })).toBeVisible();
 });
 test('VERIFIED_FIXTURE forbidden favorite check does not refresh, write or log out', async ({ page }) => {
   const posts: string[] = []; page.on('request', request => { if (request.method() !== 'GET' && request.url().includes('/api/')) posts.push(request.url()); });
@@ -56,7 +56,7 @@ test('REGRESSION R21-CACHE-001 membership reconciles heart', async ({ page }, in
   await page.route('**/api/v1/favorites/my-favorites?**', route => route.fulfill({ json: envelope(paged(serverSaved ? [{ id: 1, userId: 1, listingId: 10, createdAt: '2026-11-16' }] : [])) }));
   await page.goto('/listings'); await expect(page.getByRole('button', { name: `Lưu ${listing.title}`, exact: true })).toBeEnabled();
   serverSaved = true; // Models an external tab/client change, fixture only: no POST is sent.
-  await page.getByRole('link', { name: 'Tin đã lưu', exact: true }).first().click(); await expect(page.getByTestId('product-card')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Tin đã lưu', exact: true }).first().click(); await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByRole('button', { name: `Bỏ lưu ${listing.title}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: info.outputPath('FIXED-membership-heart-MOCK.png') });
 });
@@ -67,8 +67,8 @@ test('MEASUREMENT_FIXTURE hydrate blocks all cards behind slowest detail, then c
   await page.route(/\/api\/v1\/listings\/\d+$/, async route => { details++; const id = Number(route.request().url().split('/').at(-1)); if (id === 21) await gate; await route.fulfill({ json: envelope({ ...listing, id }) }); });
   await page.route('**/api/v1/favorites/check/*', route => { checks++; return route.fulfill({ json: envelope({ favorited: true }) }); });
   const start = performance.now(); await page.goto('/favorites'); await expect.poll(() => details).toBe(12); const firstWaveMs = performance.now() - start;
-  await expect(page.getByTestId('product-card')).toHaveCount(0); await expect(page.getByText('Đang tải tin đã lưu…')).toBeVisible();
-  release(); await expect(page.getByTestId('product-card')).toHaveCount(12); expect(checks).toBe(0);
+  await expect(page.getByRole('article')).toHaveCount(0); await expect(page.getByText('Đang tải tin đã lưu…')).toBeVisible();
+  release(); await expect(page.getByRole('article')).toHaveCount(12); expect(checks).toBe(0);
   await info.attach('hydrate-fixture-measurement', { body: JSON.stringify({ source: 'FIXTURE_NOT_BACKEND_BENCHMARK', details, checks, favoritesApiCalls: 1 + details + checks, firstWaveMs, completionMs: performance.now() - start, firstPaintBlockedBySlowDetail: true }), contentType: 'application/json' });
 });
 

@@ -31,15 +31,27 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private LocalDateTime revokedAt;
 
+    /** Sinh khi đăng nhập, giữ nguyên qua các lần xoay refresh token: một phiên = một thiết bị. */
+    @Column(name = "session_id", columnDefinition = "char(36)")
+    private String sessionId;
+
+    @Column(name = "user_agent", length = 255)
+    private String userAgent;
+
+    @Column(name = "device_name", length = 100)
+    private String deviceName;
+
+    @Column(name = "ip_address", length = 50)
+    private String ipAddress;
+
+    @Column(name = "last_used_at")
+    private LocalDateTime lastUsedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public boolean isExpired() {
         return LocalDateTime.now().isAfter(expiresAt);
-    }
-
-    public boolean isRevoked() {
-        return revokedAt != null;
     }
 }

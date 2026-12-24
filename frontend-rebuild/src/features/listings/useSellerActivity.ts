@@ -1,3 +1,4 @@
+// Trạng thái hoạt động của người bán ("đang online", "hoạt động 3 giờ trước").
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getData } from '@/shared/api';

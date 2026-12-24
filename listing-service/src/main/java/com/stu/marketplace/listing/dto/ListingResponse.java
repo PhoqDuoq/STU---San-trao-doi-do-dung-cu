@@ -28,4 +28,8 @@ public class ListingResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<ListingImageDto> images;
+    /** Lý do từ chối/gỡ, chỉ điền ở /my-listings cho tin REJECTED/REMOVED. */
+    private String statusReason;
+    /** Tin ưu tiên: đang trong thời hạn đẩy tin. */
+    private boolean boosted;
 }

@@ -5,12 +5,17 @@ Covers Journeys A-G and Architectural/Security Invariants S1-S8.
 Uses only the Python standard library.
 """
 
+import hashlib
+import hmac
 import json
+import os
 import random
+import re
 import string
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 
@@ -59,6 +64,32 @@ def make_request(method, url, data=None, token=None):
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         return {"status": 0, "body": None, "elapsed_ms": elapsed_ms, "error": str(e)}
+
+def create_submitted_listing(data, token):
+    """Create a draft, pay its fee with a self-signed VNPAY sandbox result, then submit it for review."""
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/listings", data, token=token)
+    if res["status"] != 201:
+        return res
+    listing_id = res["body"]["data"]["id"]
+    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/billing/vnpay/create", {"listingId": listing_id}, token=token)
+    if res["status"] != 200:
+        return res
+    secret = os.environ.get("VNPAY_HASH_SECRET")
+    if not secret:
+        config = os.path.join(os.path.dirname(__file__), "..", "billing-service", "src", "main", "resources", "application.yml")
+        with open(config, encoding="utf-8") as fh:
+            secret = re.search(r"VNPAY_HASH_SECRET:(\w+)", fh.read()).group(1)
+    query = urllib.parse.urlencode(sorted({
+        "vnp_Amount": res["body"]["data"]["amount"] * 100,
+        "vnp_ResponseCode": "00",
+        "vnp_TransactionStatus": "00",
+        "vnp_TxnRef": res["body"]["data"]["txnRef"],
+    }.items()))
+    signature = hmac.new(secret.encode(), query.encode(), hashlib.sha512).hexdigest()
+    res = make_request("GET", f"{GATEWAY_BASE}/api/v1/billing/vnpay/return?{query}&vnp_SecureHash={signature}", token=token)
+    if res["status"] != 200:
+        return res
+    return make_request("POST", f"{GATEWAY_BASE}/api/v1/listings/{listing_id}/submit-review", token=token)
 
 def record_test(journey, step_id, name, method, path, expected_status, res, check_fn=None):
     actual_status = res["status"]
@@ -223,17 +254,16 @@ def run_e2e_suite():
     print("\n--- JOURNEY B: Listing Lifecycle & Moderation ---")
 
     # B1: Create Listing (PENDING_REVIEW)
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/listings", {
+    res = create_submitted_listing({
         "categoryId": 1,
         "title": f"Giao trinh Java Spring Boot Microservices {suffix}",
         "description": "Tai lieu hoc tap chuyen nganh Cong nghe thong tin STU, con rat moi.",
         "price": 50000.00,
         "itemCondition": "LIKE_NEW",
         "conditionPercent": 95,
-        "submitForReview": True,
-        "images": []
+        "images": [{"storageKey": "data:image/png;base64,iVBORw0KGgo=", "mimeType": "image/png", "sortOrder": 0}]
     }, token=context["seller_token"])
-    record_test("Journey B", "B1", "Create Listing with Review Request", "POST", "/api/v1/listings", 201, res,
+    record_test("Journey B", "B1", "Create, Pay Fee and Submit Listing for Review", "POST", "/api/v1/listings/{id}/submit-review", 200, res,
                 lambda b: b.get("data", {}).get("status") == "PENDING_REVIEW")
     context["listing_1_id"] = res["body"]["data"]["id"]
 
@@ -419,15 +449,14 @@ def run_e2e_suite():
     print("\n--- JOURNEY F: Violation Report, Moderator Queue & Penalty ---")
 
     # Create a 2nd listing to report
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/listings", {
+    res = create_submitted_listing({
         "categoryId": 2,
         "title": f"Dien thoai cu gia re {suffix}",
         "description": "Dien thoai kem chat luong dang bi nghi ngo gian lan",
         "price": 200000.00,
         "itemCondition": "USED",
         "conditionPercent": 50,
-        "submitForReview": True,
-        "images": []
+        "images": [{"storageKey": "data:image/png;base64,iVBORw0KGgo=", "mimeType": "image/png", "sortOrder": 0}]
     }, token=context["seller_token"])
     context["listing_2_id"] = res["body"]["data"]["id"]
 
@@ -484,15 +513,14 @@ def run_e2e_suite():
     context["package_id"] = packages[0]["id"]
 
     # Create a 3rd listing and approve it to receive the boost
-    res = make_request("POST", f"{GATEWAY_BASE}/api/v1/listings", {
+    res = create_submitted_listing({
         "categoryId": 1,
         "title": f"Tai lieu on thi Tot nghiep STU {suffix}",
         "description": "Bo de thi va bai giai on tap tot nghiep STU",
         "price": 30000.00,
         "itemCondition": "NEW",
         "conditionPercent": 100,
-        "submitForReview": True,
-        "images": []
+        "images": [{"storageKey": "data:image/png;base64,iVBORw0KGgo=", "mimeType": "image/png", "sortOrder": 0}]
     }, token=context["seller_token"])
     context["listing_3_id"] = res["body"]["data"]["id"]
 

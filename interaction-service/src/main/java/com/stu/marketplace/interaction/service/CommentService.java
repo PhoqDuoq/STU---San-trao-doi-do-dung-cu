@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/** Bình luận dưới tin đăng. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

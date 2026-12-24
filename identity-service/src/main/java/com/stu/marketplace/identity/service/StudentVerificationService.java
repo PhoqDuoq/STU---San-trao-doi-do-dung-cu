@@ -16,6 +16,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Sinh viên nộp minh chứng để xác thực; kiểm duyệt viên duyệt hoặc từ chối. */
 @Service
 @RequiredArgsConstructor
 public class StudentVerificationService {

@@ -75,9 +75,4 @@ public class Transaction {
     @OrderBy("createdAt ASC")
     @Builder.Default
     private List<TransactionTimeline> timelines = new ArrayList<>();
-
-    public void addTimeline(TransactionTimeline timeline) {
-        timelines.add(timeline);
-        timeline.setTransaction(this);
-    }
 }

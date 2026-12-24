@@ -38,8 +38,4 @@ public class PasswordResetToken {
     public boolean isExpired() {
         return LocalDateTime.now().isAfter(expiresAt);
     }
-
-    public boolean isUsed() {
-        return usedAt != null;
-    }
 }

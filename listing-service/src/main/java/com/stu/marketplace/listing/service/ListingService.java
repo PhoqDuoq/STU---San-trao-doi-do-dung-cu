@@ -5,7 +5,6 @@ import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.listing.dto.*;
 import com.stu.marketplace.listing.entity.*;
 import com.stu.marketplace.listing.repository.CategoryRepository;
-import com.stu.marketplace.listing.repository.ListingImageRepository;
 import com.stu.marketplace.listing.repository.ListingRepository;
 import com.stu.marketplace.listing.repository.ListingStatusHistoryRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -21,9 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
+/**
+ * Vòng đời tin đăng.
+ * DRAFT (nháp) → trả phí → PENDING_REVIEW (chờ duyệt) → PUBLISHED (đang hiện) hoặc REJECTED (bị từ chối, sửa rồi gửi lại).
+ * Tin đang hiện có thể HIDDEN (ẩn) hoặc SOLD (đã bán); sửa tin đang hiện/ẩn có thể phải duyệt lại.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,19 +34,24 @@ public class ListingService {
 
     private final ListingRepository listingRepository;
     private final CategoryRepository categoryRepository;
-    @SuppressWarnings("unused")
-    private final ListingImageRepository imageRepository;
     private final ListingStatusHistoryRepository historyRepository;
     private final CategoryService categoryService;
+    private final KeywordGuard keywordGuard;
+    private final ListingFeeClient listingFeeClient;
+
+    private static final String DEFAULT_MODERATION_REASON = "Moderator decision";
+    /** Trạng thái được phép chuyển sang REJECTED (từ chối khi chờ duyệt, hoặc gỡ tin đang hiện/đang ẩn). */
+    static final Set<ListingStatus> REJECTABLE = EnumSet.of(ListingStatus.PENDING_REVIEW, ListingStatus.PUBLISHED, ListingStatus.HIDDEN);
+    private static final Set<ListingStatus> DELETABLE = EnumSet.of(ListingStatus.DRAFT, ListingStatus.PENDING_PAYMENT,
+            ListingStatus.PENDING_REVIEW, ListingStatus.REJECTED, ListingStatus.HIDDEN);
 
     @Transactional
     public ListingResponse createListing(Long sellerId, CreateListingRequest request) {
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
-        ListingStatus initialStatus = Boolean.TRUE.equals(request.getSubmitForReview())
-                ? ListingStatus.PENDING_REVIEW
-                : ListingStatus.DRAFT;
+        // Tin vừa tạo chưa thể có hoá đơn: phải lưu nháp, trả phí rồi mới gọi submit-review.
+        if (Boolean.TRUE.equals(request.getSubmitForReview())) throw new AppException(ErrorCode.LISTING_FEE_UNPAID);
 
         Listing listing = Listing.builder()
                 .sellerId(sellerId)
@@ -53,9 +61,10 @@ public class ListingService {
                 .price(request.getPrice())
                 .itemCondition(request.getItemCondition())
                 .conditionPercent(request.getConditionPercent() != null ? request.getConditionPercent().byteValue() : null)
-                .status(initialStatus)
+                .status(ListingStatus.DRAFT)
                 .build();
 
+        validateMedia(request.getImages() == null ? List.of() : request.getImages());
         if (request.getImages() != null && !request.getImages().isEmpty()) {
             if (request.getImages().size() > 10) {
                 throw new AppException(ErrorCode.MAX_IMAGES_EXCEEDED);
@@ -76,7 +85,7 @@ public class ListingService {
         historyRepository.save(ListingStatusHistory.builder()
                 .listing(listing)
                 .fromStatus(null)
-                .toStatus(initialStatus.name())
+                .toStatus(ListingStatus.DRAFT.name())
                 .actorId(sellerId)
                 .reason("Listing created")
                 .build());
@@ -123,6 +132,7 @@ public class ListingService {
             if (request.getImages().size() > 10) {
                 throw new AppException(ErrorCode.MAX_IMAGES_EXCEEDED);
             }
+            validateMedia(request.getImages());
             listing.getImages().clear();
             int order = 0;
             for (ListingImageDto imgDto : request.getImages()) {
@@ -138,6 +148,7 @@ public class ListingService {
         boolean requiresModeration = listing.getStatus() == ListingStatus.PUBLISHED || listing.getStatus() == ListingStatus.HIDDEN;
         String previousStatus = listing.getStatus().name();
         if (requiresModeration) {
+            keywordGuard.check(listing.getTitle(), listing.getDescription());
             listing.setStatus(ListingStatus.PENDING_REVIEW);
             listing.setPublishedAt(null);
         }
@@ -157,6 +168,30 @@ public class ListingService {
         return mapToResponse(listing);
     }
 
+    /** Ít nhất 1 ảnh, tối đa 1 video, video phải là file do ListingMediaService lưu, và ảnh bìa (sortOrder nhỏ nhất) không được là video. */
+    static void validateMedia(List<ListingImageDto> items) {
+        ListingImageDto cover = null;
+        int videos = 0;
+        for (int i = 0; i < items.size(); i++) {
+            ListingImageDto item = items.get(i);
+            boolean video = item.getMimeType() != null && item.getMimeType().startsWith("video/");
+            if (video) {
+                videos++;
+                if (!ListingMediaService.isStoredVideoUrl(item.getStorageKey())) {
+                    throw new AppException(ErrorCode.BAD_REQUEST, "Video không hợp lệ.");
+                }
+            }
+            int order = item.getSortOrder() != null ? item.getSortOrder() : i;
+            int coverOrder = cover == null ? Integer.MAX_VALUE : (cover.getSortOrder() != null ? cover.getSortOrder() : items.indexOf(cover));
+            if (order < coverOrder) cover = item;
+        }
+        if (videos == items.size()) throw new AppException(ErrorCode.BAD_REQUEST, "Cần ít nhất 1 ảnh sản phẩm.");
+        if (videos > 1) throw new AppException(ErrorCode.BAD_REQUEST, "Mỗi tin chỉ được 1 video.");
+        if (cover != null && cover.getMimeType() != null && cover.getMimeType().startsWith("video/")) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Ảnh bìa phải là ảnh, không phải video.");
+        }
+    }
+
     @Transactional
     public ListingResponse submitForReview(Long listingId, Long currentUserId) {
         Listing listing = listingRepository.findById(listingId)
@@ -170,6 +205,14 @@ public class ListingService {
             throw new AppException(ErrorCode.LISTING_STATUS_INVALID);
         }
 
+        // Tin nháp cũ có thể chưa có ảnh: bắt thêm ảnh trước khi gửi duyệt.
+        if (listing.getImages().stream().noneMatch(img -> img.getMimeType() == null || !img.getMimeType().startsWith("video/"))) {
+            throw new AppException(ErrorCode.BAD_REQUEST, "Cần ít nhất 1 ảnh sản phẩm.");
+        }
+
+        keywordGuard.check(listing.getTitle(), listing.getDescription());
+        // Tin bị từ chối đã trả phí ở lần gửi đầu nên không thu lại.
+        if (listing.getStatus() == ListingStatus.DRAFT) listingFeeClient.requirePaid(listingId);
         String previousStatus = listing.getStatus().name();
         listing.setStatus(ListingStatus.PENDING_REVIEW);
         listing = listingRepository.save(listing);
@@ -187,11 +230,22 @@ public class ListingService {
 
     @Transactional
     public ListingResponse moderateListing(Long listingId, Long moderatorId, ListingStatusUpdateRequest request) {
-        Listing listing = listingRepository.findById(listingId)
+        Listing listing = listingRepository.findForModeration(listingId)
                 .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
 
         if (request.getStatus() != ListingStatus.PUBLISHED && request.getStatus() != ListingStatus.REJECTED) {
             throw new AppException(ErrorCode.LISTING_STATUS_INVALID);
+        }
+        ListingStatus from = listing.getStatus();
+        if (request.getStatus() == ListingStatus.REJECTED && from == ListingStatus.REJECTED) {
+            // Đã gỡ rồi (ReportService gỡ lại cùng tin): coi như xong, không ghi thêm lịch sử.
+            return mapToResponse(listing);
+        }
+        if (request.getStatus() == ListingStatus.PUBLISHED && from != ListingStatus.PENDING_REVIEW) {
+            throw new AppException(ErrorCode.CONFLICT, "Tin này không còn chờ duyệt, có thể người khác vừa xử lý. Tải lại để xem trạng thái mới.");
+        }
+        if (request.getStatus() == ListingStatus.REJECTED && !REJECTABLE.contains(from)) {
+            throw new AppException(ErrorCode.CONFLICT, "Không gỡ được tin đang ở trạng thái này (đã bán, bản nháp hoặc đã xoá).");
         }
 
         String previousStatus = listing.getStatus().name();
@@ -206,7 +260,7 @@ public class ListingService {
                 .fromStatus(previousStatus)
                 .toStatus(request.getStatus().name())
                 .actorId(moderatorId)
-                .reason(StringUtils.hasText(request.getReason()) ? request.getReason() : "Moderator decision")
+                .reason(StringUtils.hasText(request.getReason()) ? request.getReason() : DEFAULT_MODERATION_REASON)
                 .build());
 
         return mapToResponse(listing);
@@ -241,6 +295,10 @@ public class ListingService {
         } else if (request.getStatus() == ListingStatus.SOLD) {
             if (listing.getStatus() != ListingStatus.PUBLISHED && listing.getStatus() != ListingStatus.HIDDEN) {
                 throw new AppException(ErrorCode.LISTING_STATUS_INVALID);
+            }
+            // Tin đã bán hiện trên hồ sơ công khai nên cũng phải từng được duyệt.
+            if (listing.getPublishedAt() == null) {
+                throw new AppException(ErrorCode.LISTING_NOT_APPROVED);
             }
         } else {
             throw new AppException(ErrorCode.LISTING_STATUS_INVALID);
@@ -298,11 +356,6 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<ListingResponse> searchListings(ListingFilterRequest filter) {
-        return searchListings(filter, false);
-    }
-
-    @Transactional(readOnly = true)
     public PagedResponse<ListingResponse> searchListings(ListingFilterRequest filter, boolean isStaff) {
         Sort.Direction direction = "ASC".equalsIgnoreCase(filter.getSortDir()) ? Sort.Direction.ASC : Sort.Direction.DESC;
         String sortBy = StringUtils.hasText(filter.getSortBy()) ? filter.getSortBy() : "createdAt";
@@ -314,6 +367,8 @@ public class ListingService {
             // Public catalog search enforces PUBLISHED (or SOLD when viewing a seller's profile); staff can filter by any status
             if (isStaff && filter.getStatus() != null) {
                 predicates.add(cb.equal(root.get("status"), filter.getStatus()));
+            } else if (isStaff && Boolean.TRUE.equals(filter.getAllStatuses())) {
+                // Nhân sự xem mọi trạng thái: không thêm điều kiện.
             } else if (filter.getSellerId() != null && filter.getStatus() == ListingStatus.SOLD) {
                 predicates.add(cb.equal(root.get("status"), ListingStatus.SOLD));
             } else {
@@ -368,11 +423,18 @@ public class ListingService {
     }
 
     @Transactional(readOnly = true)
-    public PagedResponse<ListingResponse> getMyListings(Long sellerId, int page, int size) {
+    public PagedResponse<ListingResponse> getMyListings(Long sellerId, int page, int size, List<ListingStatus> statuses) {
         Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, size), Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Listing> listingPage = listingRepository.findBySellerIdOrderByCreatedAtDesc(sellerId, pageable);
+        Page<Listing> listingPage = statuses == null || statuses.isEmpty()
+                ? listingRepository.findBySellerIdOrderByCreatedAtDesc(sellerId, pageable)
+                : listingRepository.findBySellerIdAndStatusInOrderByCreatedAtDesc(sellerId, statuses, pageable);
 
-        List<ListingResponse> content = listingPage.getContent().stream().map(this::mapToResponse).toList();
+        Map<Long, String> reasons = rejectionReasons(listingPage.getContent());
+        List<ListingResponse> content = listingPage.getContent().stream().map(listing -> {
+            ListingResponse response = mapToResponse(listing);
+            response.setStatusReason(reasons.get(listing.getId()));
+            return response;
+        }).toList();
         return PagedResponse.<ListingResponse>builder()
                 .content(content)
                 .page(listingPage.getNumber())
@@ -381,6 +443,45 @@ public class ListingService {
                 .totalPages(listingPage.getTotalPages())
                 .last(listingPage.isLast())
                 .build();
+    }
+
+    /** Lý do của lần chuyển gần nhất sang trạng thái hiện tại (REJECTED/REMOVED), một query cho cả trang. */
+    private Map<Long, String> rejectionReasons(List<Listing> listings) {
+        Map<Long, ListingStatus> rejected = new HashMap<>();
+        for (Listing l : listings) {
+            if (l.getStatus() == ListingStatus.REJECTED || l.getStatus() == ListingStatus.REMOVED) rejected.put(l.getId(), l.getStatus());
+        }
+        Map<Long, String> reasons = new HashMap<>();
+        if (rejected.isEmpty()) return reasons;
+        Set<Long> done = new HashSet<>();
+        for (ListingStatusHistory h : historyRepository.findNewestFirstByListingIds(rejected.keySet())) {
+            Long id = h.getListing().getId();
+            if (done.contains(id) || !rejected.get(id).name().equals(h.getToStatus())) continue;
+            done.add(id);
+            if (StringUtils.hasText(h.getReason()) && !DEFAULT_MODERATION_REASON.equals(h.getReason())) reasons.put(id, h.getReason());
+        }
+        return reasons;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<ListingStatus, Long> countMyListings(Long sellerId) {
+        Map<ListingStatus, Long> counts = new EnumMap<>(ListingStatus.class);
+        for (Object[] row : listingRepository.countBySellerGroupByStatus(sellerId)) counts.put((ListingStatus) row[0], (Long) row[1]);
+        return counts;
+    }
+
+    /** "Xóa" chỉ chuyển tin sang HIDDEN; ListingCleanupService mới xóa khỏi DB sau thời hạn. SOLD/REMOVED giữ để đối chiếu báo cáo. */
+    @Transactional
+    public void deleteListing(Long listingId, Long currentUserId) {
+        Listing listing = listingRepository.findByIdAndSellerId(listingId, currentUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
+        if (!DELETABLE.contains(listing.getStatus())) {
+            throw new AppException(ErrorCode.LISTING_STATUS_INVALID, listing.getStatus() == ListingStatus.PUBLISHED
+                    ? "Hãy ẩn tin trước khi xóa" : "Không thể xóa tin đã bán hoặc đã bị gỡ");
+        }
+        if (listing.getStatus() == ListingStatus.HIDDEN) return;
+        hide(listing, currentUserId, "Người bán xóa tin");
+        log.info("Listing {} hidden (deleted) by seller {}", listingId, currentUserId);
     }
 
     @Transactional(readOnly = true)
@@ -404,7 +505,11 @@ public class ListingService {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new AppException(ErrorCode.LISTING_NOT_FOUND));
 
-        listing.setUpdatedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        // Gia hạn cộng dồn nếu tin vẫn đang được đẩy.
+        LocalDateTime from = listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(now) ? listing.getBoostedUntil() : now;
+        listing.setBoostedUntil(from.plusDays(durationDays));
+        listing.setUpdatedAt(now);
         listing = listingRepository.save(listing);
 
         historyRepository.save(ListingStatusHistory.builder()
@@ -442,6 +547,35 @@ public class ListingService {
         return mapToResponse(listing);
     }
 
+    /** Tin còn có thể hiện ra chợ; SOLD giữ nguyên để lịch sử giao dịch không đổi. */
+    static final List<ListingStatus> HIDE_ON_DEACTIVATE = List.of(
+            ListingStatus.PUBLISHED, ListingStatus.PENDING_REVIEW, ListingStatus.PENDING_PAYMENT, ListingStatus.DRAFT);
+
+    private void hide(Listing listing, Long actorId, String reason) {
+        String previousStatus = listing.getStatus().name();
+        // Tin chưa được duyệt ở lần gửi gần nhất: bỏ dấu duyệt cũ để người bán không "hiện lại" vượt qua kiểm duyệt.
+        if (listing.getStatus() != ListingStatus.PUBLISHED) listing.setPublishedAt(null);
+        listing.setStatus(ListingStatus.HIDDEN);
+        listing.setUpdatedAt(LocalDateTime.now());
+        listingRepository.save(listing);
+        historyRepository.save(ListingStatusHistory.builder()
+                .listing(listing)
+                .fromStatus(previousStatus)
+                .toStatus(ListingStatus.HIDDEN.name())
+                .actorId(actorId)
+                .reason(reason)
+                .build());
+    }
+
+    /** Tài khoản bị khoá hoặc ngừng hoạt động: chuyển tin sang HIDDEN (đảo ngược được). Gọi lại nhiều lần cho cùng kết quả. */
+    @Transactional
+    public int hideAllBySeller(Long sellerId, String reason) {
+        List<Listing> listings = listingRepository.findBySellerIdAndStatusIn(sellerId, HIDE_ON_DEACTIVATE);
+        listings.forEach(listing -> hide(listing, sellerId, reason));
+        log.info("Hid {} listings of seller {}: {}", listings.size(), sellerId, reason);
+        return listings.size();
+    }
+
     public ListingResponse mapToResponse(Listing listing) {
         List<ListingImageDto> images = listing.getImages().stream()
                 .map(img -> ListingImageDto.builder()
@@ -467,6 +601,7 @@ public class ListingService {
                 .createdAt(listing.getCreatedAt())
                 .updatedAt(listing.getUpdatedAt())
                 .images(images)
+                .boosted(listing.getBoostedUntil() != null && listing.getBoostedUntil().isAfter(LocalDateTime.now()))
                 .build();
     }
 
@@ -485,5 +620,6 @@ public class ListingService {
         target.setCreatedAt(source.getCreatedAt());
         target.setUpdatedAt(source.getUpdatedAt());
         target.setImages(source.getImages());
+        target.setBoosted(source.isBoosted());
     }
 }

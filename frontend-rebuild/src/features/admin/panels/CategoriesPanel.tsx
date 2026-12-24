@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CornerDownRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { protectedApi } from '@/features/session/client';
 import { errorText, type Envelope } from '@/shared/api';
 import { translateCategoryName } from '@/shared/i18n';
+import { categoryIcon } from '@/features/marketplace/components';
 import {
-  Badge, Btn, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, SearchInput, Segmented,
-  Switch, TableSkeleton, Toolbar, formatDate, useToast,
+  Btn, Card, ConfirmDialog, EmptyState, Field, Modal, PageHeader, SearchInput, Segmented,
+  Switch, TableSkeleton, Toolbar, useToast, useUrlParam,
 } from '../adminUi';
+import { fold } from './status';
 import { ADMIN_API, type AdminDataApi } from '../useAdminData';
 import type { AdminCategoryRow } from './types';
 
@@ -27,8 +29,8 @@ export function CategoriesPanel({ admin }: { admin: AdminDataApi }) {
   const { t } = useTranslation();
   const toast = useToast();
   const categories = admin.data.categories;
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('ALL');
+  const [query, setQuery] = useUrlParam('q');
+  const [filter, setFilter] = useUrlParam('status', 'ALL') as [Filter, (v: Filter) => void];
   const [busyId, setBusyId] = useState<number | null>(null);
   const [editing, setEditing] = useState<AdminCategoryRow | 'new' | null>(null);
   const [deleting, setDeleting] = useState<AdminCategoryRow | null>(null);
@@ -45,12 +47,11 @@ export function CategoriesPanel({ admin }: { admin: AdminDataApi }) {
   }, [categories, byId]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = fold(query.trim());
     return ordered.filter((c) => {
       if (filter === 'ACTIVE' && !c.isActive) return false;
       if (filter === 'HIDDEN' && c.isActive) return false;
-      if (!q) return true;
-      return c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) || translateCategoryName(c.name, t).toLowerCase().includes(q);
+      return !q || fold(`${c.name} ${c.slug} ${translateCategoryName(c.name, t)}`).includes(q);
     });
   }, [ordered, query, filter, t]);
 
@@ -89,27 +90,22 @@ export function CategoriesPanel({ admin }: { admin: AdminDataApi }) {
   return (
     <>
       <PageHeader
-        title={t('adminUI.categoriesTitle')}
         description={t('adminUI.categoriesSubtitle')}
         actions={<Btn variant="primary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setEditing('new')}>{t('adminUI.addCategory')}</Btn>}
       />
 
       <Card flush>
-        <Toolbar>
-          <Segmented
-            label={t('adminUI.status')}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'ALL', label: t('adminUI.all'), count: categories.length },
-              { value: 'ACTIVE', label: t('adminUI.visible'), count: activeCount },
-              { value: 'HIDDEN', label: t('adminUI.hidden'), count: categories.length - activeCount },
-            ]}
-          />
-          <div className="adm-toolbar-right">
-            <SearchInput value={query} onChange={setQuery} />
-          </div>
-        </Toolbar>
+        <Segmented
+          label={t('adminUI.status')}
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'ALL', label: t('adminUI.all'), count: categories.length },
+            { value: 'ACTIVE', label: t('adminUI.inUse'), count: activeCount },
+            { value: 'HIDDEN', label: t('adminUI.turnedOff'), count: categories.length - activeCount },
+          ]}
+        />
+        <Toolbar><SearchInput value={query} onChange={setQuery} placeholder={t('adminUI.searchCategories')} /></Toolbar>
 
         {admin.errors.categories && <div className="adm-inline-error" role="alert">{admin.errors.categories}</div>}
 
@@ -125,50 +121,39 @@ export function CategoriesPanel({ admin }: { admin: AdminDataApi }) {
                 <tr>
                   <th>{t('adminUI.colCategory')}</th>
                   <th>{t('adminUI.colSlug')}</th>
-                  <th>{t('adminUI.colLevel')}</th>
-                  <th>{t('adminUI.visible')}</th>
-                  <th>{t('adminUI.createdAt')}</th>
-                  <th className="actions"><span className="sr-only">{t('adminUI.actions')}</span></th>
+                  <th>{t('adminUI.inUse')}</th>
+                  <th><span className="sr-only">{t('adminUI.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((cat) => {
                   const isChild = !!cat.parentId && byId.has(cat.parentId);
                   const label = translateCategoryName(cat.name, t);
+                  const Icon = categoryIcon(cat.name);
                   return (
-                    <tr key={cat.id} className={cat.isActive ? '' : 'is-dim'}>
-                      <td>
-                        <span className={`adm-tree-cell ${isChild ? 'child' : ''}`}>
-                          {isChild && <CornerDownRight size={14} aria-hidden="true" />}
-                          <strong>{label}</strong>
-                        </span>
-                      </td>
-                      <td><code className="adm-code">{cat.slug}</code></td>
-                      <td>
-                        {isChild
-                          ? <Badge tone="neutral" dot={false}>{t('adminUI.childOf', { name: translateCategoryName(byId.get(cat.parentId!)!.name, t) })}</Badge>
-                          : <Badge tone="info" dot={false}>{t('adminUI.rootCategory')}</Badge>}
-                      </td>
-                      <td>
-                        <div className="adm-switch-cell">
-                          <Switch
-                            checked={cat.isActive}
-                            disabled={busyId === cat.id}
-                            onChange={() => void toggle(cat)}
-                            label={`${cat.isActive ? t('adminUI.hideCategory') : t('adminUI.showCategory')} ${label}`}
-                          />
-                          <span>{cat.isActive ? t('adminUI.visible') : t('adminUI.hidden')}</span>
+                    <tr key={cat.id} className={isChild ? 'adm-sub' : ''}>
+                      <td data-label={t('adminUI.colCategory')}>
+                        <div className="adm-who">
+                          {!isChild && <i className={`adm-ico t${cat.id % 4}`}><Icon size={18} aria-hidden="true" /></i>}
+                          <div>
+                            <strong>{label}</strong>
+                            {isChild && <small>{t('adminUI.childOf', { name: translateCategoryName(byId.get(cat.parentId!)!.name, t) })}</small>}
+                          </div>
                         </div>
                       </td>
-                      <td className="adm-muted">{formatDate(cat.createdAt)}</td>
-                      <td className="actions">
-                        <div className="adm-row-actions">
-                          <button type="button" className="adm-icon-btn" onClick={() => setEditing(cat)} aria-label={`${t('adminUI.edit')} ${label}`} title={t('adminUI.edit')}>
-                            <Pencil size={15} />
-                          </button>
-                          <button type="button" className="adm-icon-btn danger" onClick={() => setDeleting(cat)} aria-label={`${t('adminUI.delete')} ${label}`} title={t('adminUI.delete')}>
-                            <Trash2 size={15} />
-                          </button>
+                      <td data-label={t('adminUI.colSlug')}><code className="adm-code">{cat.slug}</code></td>
+                      <td data-label={t('adminUI.inUse')}>
+                        <Switch
+                          checked={cat.isActive}
+                          disabled={busyId === cat.id}
+                          onChange={() => void toggle(cat)}
+                          label={`${cat.isActive ? t('adminUI.hideCategory') : t('adminUI.showCategory')} ${label}`}
+                        />
+                      </td>
+                      <td>
+                        <div className="adm-row">
+                          <Btn size="sm" onClick={() => setEditing(cat)} aria-label={`${t('adminUI.edit')} ${label}`}>{t('adminUI.editShort')}</Btn>
+                          <Btn size="sm" className="adm-btn-outline-danger" onClick={() => setDeleting(cat)} aria-label={`${t('adminUI.delete')} ${label}`}>{t('adminUI.delete')}</Btn>
                         </div>
                       </td>
                     </tr>

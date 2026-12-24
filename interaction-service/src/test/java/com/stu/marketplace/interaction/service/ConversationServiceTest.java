@@ -11,6 +11,7 @@ import com.stu.marketplace.interaction.entity.Message;
 import com.stu.marketplace.interaction.entity.MessageType;
 import com.stu.marketplace.interaction.repository.ConversationRepository;
 import com.stu.marketplace.interaction.repository.MessageRepository;
+import com.stu.marketplace.interaction.client.IdentityUserClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,9 @@ class ConversationServiceTest {
 
     @Mock
     private MessageRepository messageRepository;
+
+    @Mock
+    private IdentityUserClient identityUserClient;
 
     @InjectMocks
     private ConversationService conversationService;
@@ -108,6 +112,18 @@ class ConversationServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getId()).isEqualTo(1L);
         verify(conversationRepository).save(any(Conversation.class));
+        verify(identityUserClient).requireActive(10L, 20L);
+    }
+
+    @Test
+    @DisplayName("startOrGetConversation refuses to open a new chat with a deactivated seller")
+    void testStartConversation_SellerGone() {
+        CreateConversationRequest request = new CreateConversationRequest(100L, 20L);
+        when(conversationRepository.findByListingIdAndBuyerIdAndSellerId(100L, 10L, 20L)).thenReturn(Optional.empty());
+        doThrow(new AppException(ErrorCode.FORBIDDEN, "gone")).when(identityUserClient).requireActive(10L, 20L);
+
+        assertThatThrownBy(() -> conversationService.startOrGetConversation(10L, request)).isInstanceOf(AppException.class);
+        verify(conversationRepository, never()).save(any());
     }
 
     @Test
@@ -179,5 +195,62 @@ class ConversationServiceTest {
         when(conversationRepository.countBySellerIdAndCreatedAtGreaterThanEqual(eq(7L), any())).thenReturn(3L);
         when(conversationRepository.countRespondedBySeller(eq(7L), any())).thenReturn(2L);
         assertThat(conversationService.getResponseStats(7L).responseRate()).isEqualTo(67);
+    }
+
+    @Test
+    @DisplayName("completeConversation: seller marks it sold to this buyer")
+    void testCompleteConversation_Success() {
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+        when(conversationRepository.existsByListingIdAndCompletedAtIsNotNullAndIdNot(100L, 1L)).thenReturn(false);
+
+        ConversationResponse response = conversationService.completeConversation(20L, 1L);
+
+        assertThat(response.getCompletedAt()).isNotNull();
+        verify(conversationRepository).save(sampleConversation);
+    }
+
+    @Test
+    @DisplayName("completeConversation: the buyer cannot complete it (403)")
+    void testCompleteConversation_Buyer_Forbidden() {
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+
+        assertThatThrownBy(() -> conversationService.completeConversation(10L, 1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN);
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("completeConversation: a second conversation of the same listing is 409")
+    void testCompleteConversation_OtherBuyerAlreadyCompleted_Conflict() {
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+        when(conversationRepository.existsByListingIdAndCompletedAtIsNotNullAndIdNot(100L, 1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> conversationService.completeConversation(20L, 1L))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONFLICT);
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("completeConversation: calling again keeps the first completion time (idempotent)")
+    void testCompleteConversation_Idempotent() {
+        LocalDateTime first = LocalDateTime.now().minusDays(2);
+        sampleConversation.setCompletedAt(first);
+        when(conversationRepository.findById(1L)).thenReturn(Optional.of(sampleConversation));
+
+        assertThat(conversationService.completeConversation(20L, 1L).getCompletedAt()).isEqualTo(first);
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("getBuyerCandidates: lists buyers who messaged about the seller's listing")
+    void testGetBuyerCandidates() {
+        when(conversationRepository.findByListingIdAndSellerIdOrderByLastMessageAtDesc(100L, 20L)).thenReturn(List.of(sampleConversation));
+
+        assertThat(conversationService.getBuyerCandidates(20L, 100L)).singleElement().satisfies(b -> {
+            assertThat(b.conversationId()).isEqualTo(1L);
+            assertThat(b.buyerId()).isEqualTo(10L);
+        });
     }
 }

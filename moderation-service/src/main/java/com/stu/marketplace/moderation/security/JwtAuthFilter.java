@@ -15,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/** Đọc JWT ở header Authorization của mỗi request và gắn người dùng vào SecurityContext. */
 @Slf4j
 @Component
 @RequiredArgsConstructor

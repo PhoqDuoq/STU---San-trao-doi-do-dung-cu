@@ -16,6 +16,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+/** Soạn và gửi email (xác minh, đăng ký, đặt lại mật khẩu) qua SMTP. */
 @Slf4j
 @Service
 public class EmailService {
@@ -32,10 +33,6 @@ public class EmailService {
     @Value("${spring.mail.port:587}")
     private int mailPort;
 
-    public EmailDispatchResult sendVerificationEmail(String toEmail, String fullName, String token) {
-        return sendVerificationEmail(toEmail, fullName, token, null);
-    }
-
     public EmailDispatchResult sendVerificationEmail(String toEmail, String fullName, String token, String requestOrigin) {
         String actionUrl = resolveBaseUrl(requestOrigin) + "/verify-email?token=" + token;
         String html = buildEmailTemplate(
@@ -43,6 +40,20 @@ public class EmailService {
                 "Vui lòng nhấn nút bên dưới để xác minh email tài khoản STU.",
                 "Xác minh email", actionUrl, "Liên kết xác minh có hiệu lực trong 24 giờ.");
         return dispatchEmail(toEmail, "[STU Marketplace] Xác minh email", html);
+    }
+
+    public EmailDispatchResult sendSignupEmail(String toEmail, String token, String requestOrigin) {
+        String actionUrl = resolveBaseUrl(requestOrigin) + "/register/complete?token=" + token;
+        String html = buildEmailTemplate(
+                "Xác nhận đăng ký", toEmail,
+                "Nhấn nút bên dưới để xác nhận email sinh viên và hoàn tất tài khoản STU Marketplace.",
+                "Xác nhận và hoàn tất đăng ký", actionUrl, "Liên kết có hiệu lực trong 15 phút.");
+        EmailDispatchResult result = dispatchEmail(toEmail, "[STU Marketplace] Xác nhận đăng ký", html);
+        if (!result.sent() && (mailUsername == null || mailUsername.isBlank())) {
+            // Máy dev chưa cấu hình SMTP: in liên kết ra log để vẫn thử được đăng ký. Có SMTP thì không bao giờ log token.
+            log.warn("SMTP chưa cấu hình - liên kết đăng ký cho {}: {}", toEmail, actionUrl);
+        }
+        return result;
     }
 
     public EmailDispatchResult sendPasswordResetEmail(String toEmail, String fullName, String token, String requestOrigin) {

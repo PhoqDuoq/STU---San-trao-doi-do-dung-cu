@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/** Danh mục đồ dùng (có danh mục cha/con). */
 @Service
 @RequiredArgsConstructor
 public class CategoryService {

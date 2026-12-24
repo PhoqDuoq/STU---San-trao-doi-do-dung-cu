@@ -1,3 +1,4 @@
+// Hook tải dữ liệu: trả về data/error/loading, retry() để tải lại, tự huỷ khi rời trang.
 import { useEffect, useState } from 'react';
 import { errorText } from './api';
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {

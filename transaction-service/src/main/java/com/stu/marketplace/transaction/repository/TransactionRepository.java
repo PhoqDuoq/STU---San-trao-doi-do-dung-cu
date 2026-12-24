@@ -11,13 +11,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long>, JpaSpecificationExecutor<Transaction> {
-
-    Optional<Transaction> findByTransactionCode(String transactionCode);
 
     Page<Transaction> findByBuyerIdOrderByCreatedAtDesc(Long buyerId, Pageable pageable);
 
@@ -29,9 +25,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     @Query("SELECT t FROM Transaction t WHERE (t.buyerId = :userId OR t.sellerId = :userId) AND t.status = :status ORDER BY t.createdAt DESC")
     Page<Transaction> findByUserIdAndStatus(@Param("userId") Long userId, @Param("status") TransactionStatus status, Pageable pageable);
 
-    List<Transaction> findByListingIdOrderByCreatedAtDesc(Long listingId);
-
     Page<Transaction> findByStatusOrderByCreatedAtDesc(TransactionStatus status, Pageable pageable);
 
-    boolean existsByListingIdAndStatusIn(Long listingId, Collection<TransactionStatus> statuses);
+    /** Giao dịch từng bị tranh chấp (có mốc DISPUTED trong timeline) và nay đã kết thúc. */
+    @Query("SELECT t FROM Transaction t WHERE t.status IN :statuses AND EXISTS "
+            + "(SELECT 1 FROM TransactionTimeline tl WHERE tl.transaction = t AND tl.status = com.stu.marketplace.transaction.entity.TransactionStatus.DISPUTED) "
+            + "ORDER BY t.updatedAt DESC")
+    Page<Transaction> findResolvedDisputes(@Param("statuses") Collection<TransactionStatus> statuses, Pageable pageable);
 }

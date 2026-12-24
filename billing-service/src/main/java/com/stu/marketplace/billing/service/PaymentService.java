@@ -22,6 +22,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Thanh toán hoá đơn ở chế độ thử (sandbox) và nhận callback của cổng thanh toán.
+ * Nền tảng chỉ thu phí đăng tin, không giữ hay chuyển tiền giữa sinh viên với nhau.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

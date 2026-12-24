@@ -10,7 +10,6 @@ import com.stu.marketplace.listing.dto.PagedResponse;
 import com.stu.marketplace.listing.dto.UpdateListingRequest;
 import com.stu.marketplace.listing.entity.*;
 import com.stu.marketplace.listing.repository.CategoryRepository;
-import com.stu.marketplace.listing.repository.ListingImageRepository;
 import com.stu.marketplace.listing.repository.ListingRepository;
 import com.stu.marketplace.listing.repository.ListingStatusHistoryRepository;
 import com.stu.marketplace.listing.service.CategoryService;
@@ -47,9 +46,6 @@ public class ListingSecuritySuiteTest {
     private CategoryRepository categoryRepository;
 
     @Mock
-    private ListingImageRepository imageRepository;
-
-    @Mock
     private ListingStatusHistoryRepository historyRepository;
 
     private CategoryService categoryService;
@@ -68,7 +64,7 @@ public class ListingSecuritySuiteTest {
     void setUp() {
         tokenValidator = new JwtTokenValidator(secret);
         categoryService = new CategoryService(categoryRepository);
-        listingService = new ListingService(listingRepository, categoryRepository, imageRepository, historyRepository, categoryService);
+        listingService = new ListingService(listingRepository, categoryRepository, historyRepository, categoryService, org.mockito.Mockito.mock(com.stu.marketplace.listing.service.KeywordGuard.class), org.mockito.Mockito.mock(com.stu.marketplace.listing.service.ListingFeeClient.class));
 
         category = Category.builder().id(1L).name("Sách").slug("sach").isActive(true).build();
 
@@ -256,7 +252,7 @@ public class ListingSecuritySuiteTest {
         Page<Listing> emptyPage = new PageImpl<>(Collections.emptyList());
         when(listingRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(emptyPage);
 
-        PagedResponse<ListingResponse> response = listingService.searchListings(filter);
+        PagedResponse<ListingResponse> response = listingService.searchListings(filter, false);
 
         assertNotNull(response);
         verify(listingRepository).findAll(any(Specification.class), any(Pageable.class));

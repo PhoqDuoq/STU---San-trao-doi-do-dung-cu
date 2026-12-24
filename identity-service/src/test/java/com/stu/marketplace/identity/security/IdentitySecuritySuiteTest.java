@@ -4,13 +4,15 @@ import com.stu.marketplace.common.exception.AppException;
 import com.stu.marketplace.common.exception.ErrorCode;
 import com.stu.marketplace.identity.dto.request.ForgotPasswordRequest;
 import com.stu.marketplace.identity.dto.request.RefreshTokenRequest;
-import com.stu.marketplace.identity.dto.request.RegisterRequest;
+import com.stu.marketplace.identity.dto.request.SignupCompleteRequest;
 import com.stu.marketplace.identity.dto.response.PublicUserProfileResponse;
 import com.stu.marketplace.identity.dto.response.UserProfileResponse;
 import com.stu.marketplace.identity.entity.*;
 import com.stu.marketplace.identity.repository.PasswordResetTokenRepository;
 import com.stu.marketplace.identity.repository.RefreshTokenRepository;
 import com.stu.marketplace.identity.repository.RoleRepository;
+import com.stu.marketplace.identity.repository.StudentDirectoryRepository;
+import com.stu.marketplace.identity.service.GoogleTokenVerifier;
 import com.stu.marketplace.identity.repository.UserRepository;
 import com.stu.marketplace.identity.service.AuthService;
 import com.stu.marketplace.identity.service.EmailService;
@@ -56,6 +58,12 @@ public class IdentitySecuritySuiteTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private StudentDirectoryRepository studentDirectoryRepository;
+
+    @Mock
+    private GoogleTokenVerifier googleTokenVerifier;
+
     private JwtTokenProvider tokenProvider;
 
     private AuthService authService;
@@ -77,9 +85,11 @@ public class IdentitySecuritySuiteTest {
                 passwordEncoder,
                 authenticationManager,
                 tokenProvider,
-                emailService
+                emailService,
+                studentDirectoryRepository,
+                googleTokenVerifier
         );
-        userService = new UserService(userRepository, authService);
+        userService = new UserService(userRepository, authService, refreshTokenRepository, null, passwordEncoder, null, null);
 
         studentRole = Role.builder().id(1L).code("STUDENT").name("Sinh viên STU").build();
         Set<Role> roles = new HashSet<>();
@@ -111,21 +121,26 @@ public class IdentitySecuritySuiteTest {
     }
 
     @Test
-    @DisplayName("SEC-01: Registration with duplicate studentCode must throw STUDENT_CODE_ALREADY_EXISTS")
-    void testRegister_DuplicateStudentCode_ThrowsException() {
-        RegisterRequest request = RegisterRequest.builder()
-                .email("unique@stu.edu.vn")
-                .password("Password123!")
-                .fullName("Test")
-                .studentCode("DH52001010")
-                .build();
-
-        when(userRepository.existsByEmail("unique@stu.edu.vn")).thenReturn(false);
+    @DisplayName("SEC-01: Signup whose directory student code is already registered must throw STUDENT_CODE_ALREADY_EXISTS")
+    void testSignup_DuplicateStudentCode_ThrowsException() {
+        String token = tokenProvider.generateSignupToken("dh52001010@student.stu.edu.vn");
+        when(userRepository.findByEmail("dh52001010@student.stu.edu.vn")).thenReturn(Optional.empty());
+        when(studentDirectoryRepository.findById("DH52001010")).thenReturn(Optional.of(new StudentDirectoryEntry("DH52001010", "Test")));
         when(userRepository.existsByStudentCode("DH52001010")).thenReturn(true);
 
-        AppException ex = assertThrows(AppException.class, () -> authService.register(request));
+        AppException ex = assertThrows(AppException.class,
+                () -> authService.completeSignup(new SignupCompleteRequest(token, "0901234567", "Password123!", java.time.LocalDate.of(2004, 5, 6), "079204001234", "180 Cao Lỗ, Quận 8")));
         assertEquals(ErrorCode.STUDENT_CODE_ALREADY_EXISTS, ex.getErrorCode());
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SEC-01b: Signup token is single-purpose: access/verification tokens and tampered tokens are rejected")
+    void testSignupToken_RejectsOtherTokens() {
+        assertEquals("a12345@student.stu.edu.vn", tokenProvider.getSignupEmail(tokenProvider.generateSignupToken("a12345@student.stu.edu.vn")));
+        assertNull(tokenProvider.getSignupEmail(tokenProvider.generateEmailVerificationToken(1L, "a12345@student.stu.edu.vn")));
+        assertNull(tokenProvider.getSignupEmail(tokenProvider.generateSignupToken("a12345@student.stu.edu.vn") + "x"));
+        assertThrows(Exception.class, () -> tokenProvider.getUserIdFromToken(tokenProvider.generateSignupToken("a12345@student.stu.edu.vn")));
     }
 
     @Test
@@ -139,6 +154,16 @@ public class IdentitySecuritySuiteTest {
         assertEquals(10L, publicProfile.getId());
         assertEquals("Nguyen Van Active", publicProfile.getFullName());
         assertEquals(VerificationStatus.VERIFIED, publicProfile.getVerificationStatus());
+        assertNull(publicProfile.getPhone()); // showPhone = false
+        assertTrue(publicProfile.isActive());
+
+        activeUser.setShowPhone(true);
+        assertEquals("0901234567", userService.getPublicProfile(10L).getPhone());
+        activeUser.setAccountStatus(AccountStatus.DELETED);
+        PublicUserProfileResponse gone = userService.getPublicProfile(10L);
+        assertFalse(gone.isActive());
+        assertNull(gone.getPhone());
+        assertEquals("Nguyen Van Active", gone.getFullName()); // dữ liệu không bị xoá
     }
 
     @Test
@@ -176,7 +201,7 @@ public class IdentitySecuritySuiteTest {
     @DisplayName("SEC-04: Tampered JWT token signature is rejected")
     void testJwt_TamperedSignature_Rejected() {
         UserPrincipal principal = UserPrincipal.create(activeUser);
-        String validToken = tokenProvider.generateAccessToken(principal);
+        String validToken = tokenProvider.generateAccessToken(principal, null);
 
         // Tamper with the token
         String tamperedToken = validToken.substring(0, validToken.length() - 5) + "ABCDE";
@@ -189,7 +214,7 @@ public class IdentitySecuritySuiteTest {
     void testJwt_ExpiredToken_Rejected() {
         JwtTokenProvider shortLivedProvider = new JwtTokenProvider(secret, -1000L); // Expired immediately
         UserPrincipal principal = UserPrincipal.create(activeUser);
-        String expiredToken = shortLivedProvider.generateAccessToken(principal);
+        String expiredToken = shortLivedProvider.generateAccessToken(principal, null);
 
         assertFalse(tokenProvider.validateToken(expiredToken));
     }
@@ -203,7 +228,7 @@ public class IdentitySecuritySuiteTest {
 
         when(userRepository.findByEmail("ghost@stu.edu.vn")).thenReturn(Optional.empty());
 
-        String result = authService.forgotPassword(request);
+        String result = authService.forgotPassword(request, null);
 
         assertNull(result);
         verify(passwordResetTokenRepository, never()).save(any());
@@ -229,18 +254,28 @@ public class IdentitySecuritySuiteTest {
         when(passwordResetTokenRepository.findTopByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(10L))
                 .thenReturn(Optional.of(recentToken));
 
-        String result = authService.forgotPassword(request);
+        String result = authService.forgotPassword(request, null);
 
         assertNull(result); // Blocked by rate limiter
         verify(passwordResetTokenRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("SEC-Edge: Logout revokes all user refresh tokens")
-    void testLogout_RevokesAllTokens() {
-        authService.logout(10L);
+    @DisplayName("SEC-Edge: Logout revokes only the current session; tokens without sid revoke all")
+    void testLogout_RevokesCurrentSession() {
+        authService.logout(10L, "sid-a");
+        verify(refreshTokenRepository).revokeSession(10L, "sid-a");
+        verify(refreshTokenRepository, never()).revokeAllUserTokens(10L);
 
+        authService.logout(10L, null);
         verify(refreshTokenRepository).revokeAllUserTokens(10L);
+    }
+
+    @Test
+    @DisplayName("SEC-04: Access token carries the session id in claim sid")
+    void testJwt_CarriesSessionId() {
+        assertEquals("sid-a", tokenProvider.getSessionId(tokenProvider.generateAccessToken(UserPrincipal.create(activeUser), "sid-a")));
+        assertNull(tokenProvider.getSessionId(tokenProvider.generateAccessToken(UserPrincipal.create(activeUser), null)));
     }
 
     @Test
